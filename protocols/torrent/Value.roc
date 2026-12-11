@@ -7,10 +7,10 @@ Value := [Integer(I64), ByteString(List(U8)), List(List(Value)), Dictionary(Dict
 
 	is_eq : Value, Value -> Bool
 	is_eq = |left, right| match (left, right) {
-		(Integer(a), Integer(b)) => a == b
-		(ByteString(a), ByteString(b)) => a == b
-		(List(a), List(b)) => a == b
-		(Dictionary(a), Dictionary(b)) => a == b
+		(Integer(left_number), Integer(right_number)) => left_number == right_number
+		(ByteString(left_bytes), ByteString(right_bytes)) => left_bytes == right_bytes
+		(List(left_items), List(right_items)) => left_items == right_items
+		(Dictionary(left_entries), Dictionary(right_entries)) => left_entries == right_entries
 		_ => False
 	}
 }

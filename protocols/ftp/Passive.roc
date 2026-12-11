@@ -11,7 +11,7 @@ Passive :: [].{
 		text = expect_code(reply, 227)?
 		inner = between_parens(text).ok_or(text.split_on(" ").last().ok_or(""))
 		match inner.split_on(",").map(|part| part.trim()).map_try(U8.from_str) {
-			Ok([a, b, c, d, high, low]) => Ok({ host: Str.join_with([a, b, c, d].map(U8.to_str), "."), port: high.to_u16() * 256 + low.to_u16() })
+			Ok([first, second, third, fourth, high, low]) => Ok({ host: Str.join_with([first, second, third, fourth].map(U8.to_str), "."), port: high.to_u16() * 256 + low.to_u16() })
 			_ => Err(Malformed)
 		}
 	}
@@ -30,7 +30,7 @@ Passive :: [].{
 	## The PORT arg for an IPv4 address: `10,0,0,1,156,64`.
 	format_port : Str, U16 -> Try(Str, [NotIpv4])
 	format_port = |host, port| match host.split_on(".").map_try(U8.from_str) {
-		Ok([a, b, c, d]) => Ok(Str.join_with([a, b, c, d, (port // 256).to_u8_wrap(), (port % 256).to_u8_wrap()].map(U8.to_str), ","))
+		Ok([first, second, third, fourth]) => Ok(Str.join_with([first, second, third, fourth, (port // 256).to_u8_wrap(), (port % 256).to_u8_wrap()].map(U8.to_str), ","))
 		_ => Err(NotIpv4)
 	}
 

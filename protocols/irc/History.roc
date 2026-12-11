@@ -55,7 +55,7 @@ around = |before, after, limit| {
 between : List(Reference.Entry), Reference.Ref, Reference.Ref, U64 -> History.Selection
 between = |entries, from, to, limit| {
 	forward = match (from.index, to.index) {
-		(Index(a), Index(b)) => from.time < to.time or (from.time == to.time and a < b)
+		(Index(from_index), Index(to_index)) => from.time < to.time or (from.time == to.time and from_index < to_index)
 		_ => from.time < to.time
 	}
 	inside = |first, last| keep(entries, |entry, index| Reference.after(first, entry, index) and Reference.before(last, entry, index))

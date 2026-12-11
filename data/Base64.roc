@@ -33,8 +33,8 @@ encode_chunk = |chunk| {
 ## One group of 4 characters into 1 to 3 bytes. Padding only fits the last one.
 decode_quad : List(U8), Bool -> Try(List(U8), [Invalid])
 decode_quad = |quad, last| match (quad, last) {
-	([a, b, '=', '='], True) => bytes_of([a, b, 'A', 'A'], 1)
-	([a, b, c, '='], True) => bytes_of([a, b, c, 'A'], 2)
+	([first, second, '=', '='], True) => bytes_of([first, second, 'A', 'A'], 1)
+	([first, second, third, '='], True) => bytes_of([first, second, third, 'A'], 2)
 	([_, _, _, _], _) => bytes_of(quad, 3)
 	_ => Err(Invalid)
 }

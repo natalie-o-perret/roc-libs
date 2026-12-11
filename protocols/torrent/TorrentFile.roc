@@ -53,15 +53,15 @@ single = dict_of([("name", text("test.iso")), ("piece length", Integer(524288)),
 read_top = |pairs| TorrentFile.read(Encode.encode(dict_of(pairs)))
 
 expect {
-	meta = read_top([("announce", text("http://t.example/announce")), ("info", single)])
-	meta.map_ok(|m| (m.info.name, m.info.files, m.info.pieces.len(), TorrentFile.total_length(m.info), m.announce))
+	result = read_top([("announce", text("http://t.example/announce")), ("info", single)])
+	result.map_ok(|meta| (meta.info.name, meta.info.files, meta.info.pieces.len(), TorrentFile.total_length(meta.info), meta.announce))
 		== Ok(("test.iso", Single(1048576), 2, 1048576, "http://t.example/announce"))
 }
-expect read_top([("info", single)]).map_ok(|m| Sha1.to_hex(m.info_hash)) == Ok("75123cbc1a8bbcb211ccc98245ccb0101f973864")
+expect read_top([("info", single)]).map_ok(|meta| Sha1.to_hex(meta.info_hash)) == Ok("75123cbc1a8bbcb211ccc98245ccb0101f973864")
 expect {
 	files = List([dict_of([("length", Integer(131072)), ("path", List([text("a.flac")]))]), dict_of([("length", Integer(131072)), ("path", List([text("cd2"), text("b.flac")]))])])
 	album = dict_of([("name", text("album")), ("piece length", Integer(262144)), ("pieces", Fixtures.zero_hashes(1)), ("files", files)])
-	read_top([("info", album)]).map_ok(|m| (m.info.files, TorrentFile.total_length(m.info)))
+	read_top([("info", album)]).map_ok(|meta| (meta.info.files, TorrentFile.total_length(meta.info)))
 		== Ok((Multi([{ path: ["a.flac"], length: 131072 }, { path: ["cd2", "b.flac"], length: 131072 }]), 262144))
 }
 expect {

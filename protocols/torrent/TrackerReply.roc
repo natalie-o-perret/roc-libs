@@ -52,7 +52,7 @@ peers_of = |top| match Fields.get(top, "peers") {
 ## 4 bytes of IPv4 address, then a 2-byte big-endian port.
 compact_peer : List(U8) -> List(TrackerReply.Peer)
 compact_peer = |chunk| match chunk {
-	[a, b, c, d, high, low] => [{ host: "${a.to_str()}.${b.to_str()}.${c.to_str()}.${d.to_str()}", port: high.to_u16().shl_wrap(8).bitwise_or(low.to_u16()) }]
+	[first, second, third, fourth, high, low] => [{ host: Str.join_with([first, second, third, fourth].map(U8.to_str), "."), port: high.to_u16().shl_wrap(8).bitwise_or(low.to_u16()) }]
 	_ => []
 }
 
