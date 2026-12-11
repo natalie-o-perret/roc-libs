@@ -40,3 +40,17 @@ Irc.format_modes(changes)
 ```
 
 Modes that take an arg (`o h v b e I q a k`, and `l` when added) consume the next one, and a missing arg becomes `NoArg`.
+
+### Chat history
+
+Answers IRCv3 `CHATHISTORY` requests from stored messages, oldest first.
+
+```roc
+Irc.select_history(entries, "BEFORE", ["msgid=d"], 2)
+# Ok({ entries: [b, c], complete: Bool.false })
+
+Irc.select_history(entries, "BETWEEN", ["timestamp=2026-09-08T12:00:00.000Z", "msgid=e"], 50)
+```
+
+Each entry is `{ time, msg }`, with `time` in the server-time format (`2026-09-08T12:00:00.000Z`).
+`LATEST`, `BEFORE`, `AFTER`, `AROUND` and `BETWEEN` work like in go-libs, and an unknown `msgid` selects nothing.
