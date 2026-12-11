@@ -10,16 +10,13 @@ RequestLimits :: [].{
 			needs_create = info.flags.bitwise_and(0x30) != 0 and info.flags.bitwise_and(8) == 0
 			if (unknown or needs_create) Err(InvalidOpenFlags(info.flags)) else Ok({})
 		}
-		Close(value) | Fstat(value) | Readdir(value) => handle(value)
-		Fsetstat(info) => handle(info.handle)
-		Write(info) => handle(info.handle)
+		Close(value) | Fstat(value) | Readdir(value) => Fields.check_handle(value)
+		Fsetstat(info) => Fields.check_handle(info.handle)
+		Write(info) => Fields.check_handle(info.handle)
 		Read(info) => {
-			_ = handle(info.handle)?
+			_ = Fields.check_handle(info.handle)?
 			if (info.length.to_u64() > Fields.max_packet_size - 9) Err(TooLarge) else Ok({})
 		}
 		_ => Ok({})
 	}
 }
-
-handle : List(U8) -> Try({}, [HandleTooLong(U64)])
-handle = |value| if (value.len() > 256) Err(HandleTooLong(value.len())) else Ok({})
