@@ -73,3 +73,20 @@ match Torrent.decode_message(buffer) {
 
 Messages are typed: `KeepAlive`, `Choke`, `Unchoke`, `Interested`, `NotInterested`, `Have`, `Bitfield`, `Request`, `Piece`, `Cancel`, and `Unknown({ id, payload })` for extensions.
 Payload sizes are checked on decode, and messages over 4 MiB are refused, like go-libs.
+
+### Trackers
+
+Builds the announce url of an HTTP tracker and reads its reply. The HTTP request itself is up to your platform.
+
+```roc
+url = Torrent.announce_url(tracker, { info_hash: meta.info_hash, peer_id, port: 6881, left: size, event: Started })
+response = Http.send!(Request.from_method(GET).with_uri(url), {})?
+
+# trackers answer 503 with an HTML page when they're busy, so check the status 1st
+reply = Torrent.read_announce(Response.body(response))?
+reply.interval # seconds until the next announce
+reply.peers    # [{ host: "10.0.0.1", port: 6881 }, ...]
+```
+
+Compact (BEP 23) and dict peer lists both work, and a `failure reason` comes back as `Err(Failure(reason))`.
+Checked against Ubuntu's real tracker, then a handshake with one of its peers.
