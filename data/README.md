@@ -28,6 +28,37 @@ Decoding and encoding support up to 128 nested containers.
 and unpaired surrogates are rejected, following Roc's string codec.
 Unicode decoding errors point to the string's opening quote.
 
+## TomlCodec
+
+Pure configuration-oriented TOML decoding, encoding and formatting, using the
+same value tree as `JsonCodec`. No process, platform or foreign library is used.
+
+```roc
+import data.TomlCodec
+
+value = TomlCodec.decode("[server]\nport = 8080\nenabled = true")?
+TomlCodec.encode(value)?
+TomlCodec.format("z = 0xff\na = ['hello', true]")?
+```
+
+Supports comments, CRLF, bare and quoted dotted keys, regular table headers,
+single-line basic/literal strings, Unicode escapes, booleans, signed 64-bit
+integers (including hex/octal/binary and digit separators), decimal floats,
+arrays and inline tables with simple keys. Duplicate keys, conflicting tables,
+invalid escapes and excessive nesting fail. Number separators and integer bases
+are normalised without floating-point rounding. Decimal float tokens stay exact.
+
+This is a supported TOML subset, not a complete TOML 1.0 parser. Multiline
+strings, dates/times, infinities/NaNs, arrays of tables and dotted inline-table
+keys are not implemented. Unsupported input returns an error, never a partial
+tree. `InvalidToml(offset)` and `UnsupportedToml(offset)` use UTF-8 byte offsets.
+The unsupported error can also report malformed scalar tokens.
+
+Encoding requires an object root, rejects null and invalid/unsupported numbers,
+sorts keys, writes nested objects as inline tables, and ends with a newline.
+Formatting is value-based: it drops comments and original layout.
+Both directions cap nesting at 128 containers.
+
 ## Data
 
 Walk or transform the same values returned by `JsonCodec.decode`.
