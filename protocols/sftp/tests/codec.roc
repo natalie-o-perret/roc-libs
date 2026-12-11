@@ -23,6 +23,10 @@ main! = |_args| {
 			Sftp.version(info.version, info.extensions)?
 		}
 		101 => Sftp.status(Sftp.read_status(decoded.packet)?)?
+		105 => {
+			info = Sftp.Attributes.read_packet(decoded.packet)?
+			Sftp.Attributes.packet(info.id, info.attrs)?
+		}
 		_ => decoded.packet
 	}
 	Stdout.line!(Encoding.Json.to_str(Sftp.encode(checked)?))

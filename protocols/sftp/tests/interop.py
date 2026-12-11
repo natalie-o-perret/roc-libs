@@ -48,12 +48,35 @@ def main(server_path):
         for _ in range(100):
             check(frame(250, rng.randbytes(rng.randrange(4096))))
 
+        for flags in [bits | extra for bits in range(16) for extra in (0, 0x80000000)]:
+            payload = struct.pack(">II", 7, flags)
+            if flags & 1:
+                payload += struct.pack(">Q", rng.getrandbits(64))
+            if flags & 2:
+                payload += struct.pack(">II", rng.getrandbits(32), rng.getrandbits(32))
+            if flags & 4:
+                payload += struct.pack(">I", rng.getrandbits(32))
+            if flags & 8:
+                payload += struct.pack(">II", rng.getrandbits(32), rng.getrandbits(32))
+            if flags & 0x80000000:
+                pairs = [(rng.randbytes(3), rng.randbytes(5)) for _ in range(rng.randrange(3))]
+                payload += struct.pack(">I", len(pairs))
+                for name, value in pairs:
+                    payload += struct.pack(">I", len(name)) + name + struct.pack(">I", len(value)) + value
+            check(frame(105, payload))
+
         server = subprocess.Popen([server_path, "-d", temporary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             server.stdin.write(check(frame(1, struct.pack(">I", 3))))
             server.stdin.flush()
             version = check(receive(server))
             assert version[4] == 2 and struct.unpack(">I", version[5:9])[0] == 3
+
+            path = temporary.encode()
+            server.stdin.write(check(frame(17, struct.pack(">II", 43, len(path)) + path)))
+            server.stdin.flush()
+            attrs = check(receive(server))
+            assert attrs[4] == 105 and struct.unpack(">I", attrs[5:9])[0] == 43
 
             name = b"unsupported@roc-libs.test"
             server.stdin.write(check(frame(200, struct.pack(">II", 42, len(name)) + name)))
@@ -70,7 +93,7 @@ def main(server_path):
             server.stdout.close()
             server.stderr.close()
         assert server.returncode == 0, server.returncode
-    print("100 binary frames matched struct, OpenSSH VERSION and STATUS round-trips passed over local pipes")
+    print("100 frames and 32 attribute records matched struct, OpenSSH VERSION, ATTRS and STATUS round-trips passed over local pipes")
 
 
 if __name__ == "__main__":

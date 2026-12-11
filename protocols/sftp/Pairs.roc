@@ -15,6 +15,20 @@ Pairs :: [].{
 			Fields.append_string(with_name, value)
 		},
 	)
+
+	read_count : List(U8), U32 -> Try((List(Pair), List(U8)), [Incomplete])
+	read_count = |bytes, count|
+		if (count.to_u64() > bytes.len() // 8) Err(Incomplete) else counted(bytes, count, [])
+}
+
+counted : List(U8), U32, List(Pairs.Pair) -> Try((List(Pairs.Pair), List(U8)), [Incomplete])
+counted = |bytes, remaining, out| match remaining {
+	0 => Ok((out, bytes))
+	_ => {
+		(name, after_name) = Fields.string(bytes)?
+		(value, rest) = Fields.string(after_name)?
+		counted(rest, remaining - 1, out.append((name, value)))
+	}
 }
 
 collect : List(U8), List(Pairs.Pair) -> Try(List(Pairs.Pair), [Incomplete])
@@ -32,3 +46,6 @@ expect Pairs.read([0, 0, 0, 0]) == Err(Incomplete)
 expect Pairs.read([0, 0, 0, 0, 0, 0, 0, 0]) == Ok([([], [])])
 expect Pairs.write([], [([0xFF], [])]) == Ok([0, 0, 0, 1, 0xFF, 0, 0, 0, 0])
 expect Pairs.read([0, 0, 0, 1, 1, 0, 0, 0, 2, 2]) == Err(Incomplete)
+expect Pairs.read_count([9], 0) == Ok(([], [9]))
+expect Pairs.read_count([0, 0, 0, 0, 0, 0, 0, 0, 9], 1) == Ok(([([], [])], [9]))
+expect Pairs.read_count([], 0xFFFFFFFF) == Err(Incomplete)
