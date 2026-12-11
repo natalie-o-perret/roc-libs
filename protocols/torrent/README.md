@@ -90,3 +90,18 @@ reply.peers    # [{ host: "10.0.0.1", port: 6881 }, ...]
 
 Compact (BEP 23) and dict peer lists both work, and a `failure reason` comes back as `Err(Failure(reason))`.
 Checked against Ubuntu's real tracker, then a handshake with one of its peers.
+
+### Pieces
+
+Tracks one piece while it downloads: which 16 KiB blocks to request, what came in, and the SHA-1 check at the end.
+
+```roc
+piece = Torrent.piece(index, hash, length)  # hash from meta.info.pieces
+
+{ piece: requested, block } = piece.next_request()?   # block goes in Request(block)
+stored = requested.store(begin, data)?                # from a Piece({ index, begin, data }) message
+stored.reset_requests()                               # when the peer chokes: requested blocks are missing again
+stored.verify()                                       # Ok(bytes), Err(Incomplete) or Err(HashMismatch)
+```
+
+All of `Torrent` together downloads real pieces: from Ubuntu 26.04.1's `.torrent`, announcing to its tracker, the handshake with a peer, then `Interested`, `Request` and `Piece` messages, piece 0 came in as 16 blocks and its SHA-1 matched.
