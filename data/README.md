@@ -59,6 +59,44 @@ sorts keys, writes nested objects as inline tables, and ends with a newline.
 Formatting is value-based: it drops comments and original layout.
 Both directions cap nesting at 128 containers.
 
+## XmlCodec
+
+Pure XML tree codecs, without filesystem or network access.
+
+```roc
+import data.XmlCodec
+
+document = XmlCodec.decode("<greeting lang='en'>Hello <name>Alex</name>!</greeting>")?
+XmlCodec.encode(document)?
+XmlCodec.format("<root x='&amp;'><child/></root>")?
+```
+
+`XmlCodec.Document` contains `declaration`, `before`, `root` and `after`.
+`Node` has `Element({ name, attributes, children })`, `Text(Str)`, `Comment(Str)`
+and `Instruction({ target, data })` cases. Attributes are ordered `(name, value)`
+pairs. Names use XML 1.0 Unicode name rules. Qualified names and `xmlns`
+attributes stay literal: namespace binding and expanded-name validation are
+not performed.
+
+Decoding requires one root element, validates matching tags, duplicate literal
+attributes, XML characters and numeric references, and caps element nesting at
+128. It decodes the five predefined entities. CDATA becomes text, line endings
+are normalised per XML, and raw attribute whitespace becomes spaces while
+character references retain their values. Surrounding whitespace, comments and
+instructions are kept. Adjacent text-node boundaries are not preserved by encoding.
+
+DTDs, custom entities, XML 1.1 and non-UTF-8 declarations are unsupported.
+XML declarations support version `1.0` and optional `UTF-8` / `utf-8` encoding,
+without a standalone flag. Unsupported constructs return an error.
+`InvalidXml(offset)` / `UnsupportedXml(offset)` count bytes after line-ending
+normalisation. No external entity is ever fetched or expanded.
+
+Encoding validates names, values, comments and instruction targets before
+escaping text and attributes. It rejects carriage returns in comments and
+instruction data, and leading instruction whitespace, which cannot round-trip
+through the normalised tree. `format` uses compact rendering, not indentation:
+inserting whitespace would change mixed content. It does not add a final newline.
+
 ## Data
 
 Walk or transform the same values returned by `JsonCodec.decode`.
