@@ -2,6 +2,16 @@
 import JsonScalars
 
 JsonValidator :: [].{
+	Version : [Rfc4627, Rfc7159, Rfc8259]
+
+	## UTF-8 syntax validation, independent of the value tree's representability.
+	check_version : List(U8), Version -> Try({}, [InvalidJson(U64), InvalidUtf8(U64)])
+	check_version = |bytes, version| {
+		_ = Str.from_utf8(bytes) ? |BadUtf8(info)| InvalidUtf8(info.index)
+		_ = check(bytes)?
+		pos = skip_space(bytes, 0)
+		if (version == Rfc4627 and bytes.get(pos) != Ok('{') and bytes.get(pos) != Ok('[')) Err(InvalidJson(pos)) else Ok({})
+	}
 
 	## `Err(InvalidJson(offset))` points at the first byte that doesn't fit.
 	## Nesting is capped at 10000 levels, like Go's encoding/json.
