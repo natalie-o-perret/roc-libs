@@ -17,39 +17,39 @@ JsonPretty :: [].{
 State : { out : List(U8), depth : U64, mode : [Code, Opened, InStr, Escaped] }
 
 step : State, U8 -> State
-step = |s, b| match s.mode {
-	InStr => match b {
-		'\\' => { ..s, out: s.out.append(b), mode: Escaped }
-		'"' => { ..s, out: s.out.append(b), mode: Code }
-		_ => { ..s, out: s.out.append(b) }
+step = |state, byte| match state.mode {
+	InStr => match byte {
+		'\\' => { ..state, out: state.out.append(byte), mode: Escaped }
+		'"' => { ..state, out: state.out.append(byte), mode: Code }
+		_ => { ..state, out: state.out.append(byte) }
 	}
-	Escaped => { ..s, out: s.out.append(b), mode: InStr }
-	Code => if (is_space(b)) s else code(s, b)
+	Escaped => { ..state, out: state.out.append(byte), mode: InStr }
+	Code => if (is_space(byte)) state else code(state, byte)
 	Opened =>
-		if (is_space(b))
-			s
-		else if (b == '}' or b == ']')
-			{ out: s.out.append(b), depth: s.depth.minus_saturated(1), mode: Code }
+		if (is_space(byte))
+			state
+		else if (byte == '}' or byte == ']')
+			{ out: state.out.append(byte), depth: state.depth.minus_saturated(1), mode: Code }
 		else
-			code({ ..s, out: s.out.concat(newline(s.depth)) }, b)
+			code({ ..state, out: state.out.concat(newline(state.depth)) }, byte)
 }
 
 code : State, U8 -> State
-code = |s, b| match b {
-	'{' | '[' => { out: s.out.append(b), depth: s.depth + 1, mode: Opened }
+code = |state, byte| match byte {
+	'{' | '[' => { out: state.out.append(byte), depth: state.depth + 1, mode: Opened }
 	# saturate so stray closing brackets can't underflow
 	'}' | ']' => {
-		depth = s.depth.minus_saturated(1)
-		{ out: s.out.concat(newline(depth)).append(b), depth, mode: Code }
+		depth = state.depth.minus_saturated(1)
+		{ out: state.out.concat(newline(depth)).append(byte), depth, mode: Code }
 	}
-	',' => { ..s, out: s.out.append(b).concat(newline(s.depth)), mode: Code }
-	':' => { ..s, out: s.out.concat([':', ' ']), mode: Code }
-	'"' => { ..s, out: s.out.append(b), mode: InStr }
-	_ => { ..s, out: s.out.append(b), mode: Code }
+	',' => { ..state, out: state.out.append(byte).concat(newline(state.depth)), mode: Code }
+	':' => { ..state, out: state.out.concat([':', ' ']), mode: Code }
+	'"' => { ..state, out: state.out.append(byte), mode: InStr }
+	_ => { ..state, out: state.out.append(byte), mode: Code }
 }
 
 is_space : U8 -> Bool
-is_space = |b| b == ' ' or b == '\n' or b == '\r' or b == '\t'
+is_space = |byte| byte == ' ' or byte == '\n' or byte == '\r' or byte == '\t'
 
 newline : U64 -> List(U8)
 newline = |depth| ['\n'].concat(List.repeat(' ', depth * 2))
