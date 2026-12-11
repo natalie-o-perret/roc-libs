@@ -3,63 +3,63 @@ import YamlLex
 import YamlScalar
 
 YamlFlow :: [].{
-	line : Str, U64, U64 -> Try(DataValue, YamlLex.Err)
-	line = |text, depth, number| {
+	line : Str, U64, U64, YamlLex.Version -> Try(DataValue, YamlLex.Err)
+	line = |text, depth, number, version| {
 		bytes = Str.to_utf8(text)
-		(value, next) = read(bytes, 0, depth, False, number)?
+		(value, next) = read(bytes, 0, depth, False, number, version)?
 		if (YamlLex.space(bytes, next) == bytes.len()) Ok(value) else Err(InvalidYaml(number))
 	}
-	read : List(U8), U64, U64, Bool, U64 -> Try((DataValue, U64), YamlLex.Err)
-	read = |bytes, start, depth, flow, number| {
+	read : List(U8), U64, U64, Bool, U64, YamlLex.Version -> Try((DataValue, U64), YamlLex.Err)
+	read = |bytes, start, depth, flow, number, version| {
 		pos = YamlLex.space(bytes, start)
 		match bytes.get(pos) {
-			Ok('[') if depth < 128 => array(bytes, YamlLex.space(bytes, pos + 1), depth + 1, number, [])
-			Ok('{') if depth < 128 => object(bytes, YamlLex.space(bytes, pos + 1), depth + 1, number, Dict.empty())
-			Ok('[') | Ok('{') => Err(InvalidYaml(number))
+			Ok('[') if depth < 128 => array(bytes, YamlLex.space(bytes, pos + 1), depth + 1, number, [], version)
+			Ok('{') if depth < 128 => object(bytes, YamlLex.space(bytes, pos + 1), depth + 1, number, Dict.empty(), version)
+			Ok('[') | Ok('{') => Err(TooDeep)
 			Ok('"') | Ok('\'') => YamlLex.quoted(bytes, pos, number).map_ok(|(text, next)| (String(text), next))
 			_ => {
 				next = if (flow) plain_end(bytes, pos, False) else bytes.len()
 				text = YamlLex.trim(Str.from_utf8_lossy(bytes.sublist({ start: pos, len: next - pos })))
-				value = YamlScalar.plain(text, number)?
+				value = YamlScalar.plain(text, number, version)?
 				Ok((value, next))
 			}
 		}
 	}
 }
 
-array : List(U8), U64, U64, U64, List(DataValue) -> Try((DataValue, U64), YamlLex.Err)
-array = |bytes, pos, depth, number, out| match bytes.get(pos) {
+array : List(U8), U64, U64, U64, List(DataValue), YamlLex.Version -> Try((DataValue, U64), YamlLex.Err)
+array = |bytes, pos, depth, number, out, version| match bytes.get(pos) {
 	Ok(']') => Ok((Array(out), pos + 1))
 	Err(_) | Ok(',') => Err(InvalidYaml(number))
 	_ => {
-		(value, next) = YamlFlow.read(bytes, pos, depth, True, number)?
+		(value, next) = YamlFlow.read(bytes, pos, depth, True, number, version)?
 		after = YamlLex.space(bytes, next)
 		match bytes.get(after) {
-			Ok(',') => array(bytes, YamlLex.space(bytes, after + 1), depth, number, out.append(value))
+			Ok(',') => array(bytes, YamlLex.space(bytes, after + 1), depth, number, out.append(value), version)
 			Ok(']') => Ok((Array(out.append(value)), after + 1))
 			_ => Err(InvalidYaml(number))
 		}
 	}
 }
 
-object : List(U8), U64, U64, U64, Dict(Str, DataValue) -> Try((DataValue, U64), YamlLex.Err)
-object = |bytes, pos, depth, number, out| match bytes.get(pos) {
+object : List(U8), U64, U64, U64, Dict(Str, DataValue), YamlLex.Version -> Try((DataValue, U64), YamlLex.Err)
+object = |bytes, pos, depth, number, out, version| match bytes.get(pos) {
 	Ok('}') => Ok((Object(out), pos + 1))
 	_ => {
 		(key, after_key) = match bytes.get(pos) {
 			Ok('"') | Ok('\'') => YamlLex.quoted(bytes, pos, number)
 			_ => {
 				next = plain_end(bytes, pos, True)
-				name = YamlScalar.key(YamlLex.trim(Str.from_utf8_lossy(bytes.sublist({ start: pos, len: next - pos }))), number)?
+				name = YamlScalar.key(YamlLex.trim(Str.from_utf8_lossy(bytes.sublist({ start: pos, len: next - pos }))), number, version)?
 				Ok((name, next))
 			}
 		}?
 		colon = YamlLex.space(bytes, after_key)
 		_ = (if (bytes.get(colon) == Ok(':') and !out.contains(key)) Ok({}) else Err(InvalidYaml(number)))?
-		(value, next) = YamlFlow.read(bytes, colon + 1, depth, True, number)?
+		(value, next) = YamlFlow.read(bytes, colon + 1, depth, True, number, version)?
 		after = YamlLex.space(bytes, next)
 		match bytes.get(after) {
-			Ok(',') => object(bytes, YamlLex.space(bytes, after + 1), depth, number, out.insert(key, value))
+			Ok(',') => object(bytes, YamlLex.space(bytes, after + 1), depth, number, out.insert(key, value), version)
 			Ok('}') => Ok((Object(out.insert(key, value)), after + 1))
 			_ => Err(InvalidYaml(number))
 		}

@@ -2,11 +2,14 @@ import DataValue
 import YamlLex
 import YamlLines
 import YamlBlock
+import YamlDirective
 
 YamlDecode :: [].{
 	read : Str -> Try(DataValue, YamlLex.Err)
-	read = |text| {
-		original = YamlLines.read(text)?
+	read = |text| read_version(text, V1_2)
+	read_version : Str, YamlLex.Version -> Try(DataValue, YamlLex.Err)
+	read_version = |text, version| {
+		original = YamlDirective.read(YamlLines.read(text, version)?, version)?
 		started = match original {
 			[first, .. as rest] if first.indent == 0 and first.text == "---" => rest
 			_ => original
@@ -19,7 +22,7 @@ YamlDecode :: [].{
 		match lines {
 			[] => Ok(Null)
 			[first, ..] => {
-				(value, remaining) = YamlBlock.read(lines, first.indent, 0)?
+				(value, remaining) = YamlBlock.read(lines, first.indent, 0, version)?
 				match remaining {
 					[] => Ok(value)
 					[extra, ..] => Err(UnsupportedYaml(extra.number))
