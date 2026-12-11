@@ -28,6 +28,31 @@ Decoding and encoding support up to 128 nested containers.
 and unpaired surrogates are rejected, following Roc's string codec.
 Unicode decoding errors point to the string's opening quote.
 
+## Data
+
+Walk or transform the same values returned by `JsonCodec.decode`.
+
+```roc
+import data.Data
+
+paths = Data.walk(value, [], |path, _item, seen| Ok(seen.append(path)))?
+strings = Data.transform(value, |_path, item| match item {
+    Number(token) => Ok(String(token))
+    _ => Ok(item)
+})?
+```
+
+`walk` visits the root before its descendants. The callback takes the path,
+value and current state, then returns new state or an error.
+Paths start at `[]`, with `Key(name)` for object fields and zero-based
+`Index(index)` for array elements. Object keys use lexical order, arrays keep
+their order, and a shared subtree is visited at each occurrence.
+
+`transform` visits children before their container, so its callback sees
+already-transformed descendants. It returns a new tree and leaves the original
+unchanged. Both operations stop at the 1st callback error and return it unchanged.
+Unlike mutable Go maps, these immutable values cannot contain cycles.
+
 ## JsonPrettifier
 
 Re-indents JSON with tabs or any number of spaces per level, without parsing or validating it, so any JSON works whatever its shape.

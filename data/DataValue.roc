@@ -1,5 +1,6 @@
 ## A decoded data tree. Numbers retain their original decimal token.
 DataValue := [Null, Boolean(Bool), Number(Str), String(Str), Array(List(DataValue)), Object(Dict(Str, DataValue))].{
+	Path : List([Key(Str), Index(U64)])
 
 	is_eq : DataValue, DataValue -> Bool
 	is_eq = |left, right| match (left, right) {
