@@ -1,5 +1,5 @@
 ## Read a .torrent file: its `info` dict, trackers and info hash.
-import Bencoded
+import Value
 import Decode
 import Encode
 import Fields

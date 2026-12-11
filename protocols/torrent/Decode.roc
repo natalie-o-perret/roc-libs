@@ -1,5 +1,5 @@
 ## Strict bencode decoding (BEP 3), with byte-offset errors.
-import Bencoded
+import Value
 import ByteOrder
 import Scalars
 
@@ -8,7 +8,7 @@ Decode :: [].{
 	## Decode one whole value. Rejects leading zeros, `-0`, a `+` sign,
 	## unsorted dictionary keys, and anything left after the value.
 	## Nesting is capped at 64 levels.
-	decode : List(U8) -> Try(Bencoded, Bencoded.DecodeErr)
+	decode : List(U8) -> Try(Value, Value.DecodeErr)
 	decode = |bytes| {
 		(value, next) = parse(bytes, 0, 0)?
 		if (next == bytes.len()) Ok(value) else Err(TrailingBytes(next))
@@ -19,7 +19,7 @@ max_depth : U64
 max_depth = 64
 
 ## Parse the value starting at `pos`, returning it and the offset right after it.
-parse : List(U8), U64, U64 -> Try((Bencoded, U64), Bencoded.DecodeErr)
+parse : List(U8), U64, U64 -> Try((Value, U64), Value.DecodeErr)
 parse = |bytes, pos, depth|
 	if (depth > max_depth)
 		Err(TooDeep(pos))
@@ -36,7 +36,7 @@ parse = |bytes, pos, depth|
 					Err(UnexpectedByte(pos))
 		}
 
-parse_list : List(U8), U64, U64, List(Bencoded) -> Try((Bencoded, U64), Bencoded.DecodeErr)
+parse_list : List(U8), U64, U64, List(Value) -> Try((Value, U64), Value.DecodeErr)
 parse_list = |bytes, pos, depth, items| match bytes.get(pos) {
 	Err(OutOfBounds) => Err(UnexpectedEnd)
 	Ok('e') => Ok((List(items), pos + 1))
@@ -46,7 +46,7 @@ parse_list = |bytes, pos, depth, items| match bytes.get(pos) {
 	}
 }
 
-parse_dict : List(U8), U64, U64, Dict(List(U8), Bencoded), [First, After(List(U8))] -> Try((Bencoded, U64), Bencoded.DecodeErr)
+parse_dict : List(U8), U64, U64, Dict(List(U8), Value), [First, After(List(U8))] -> Try((Value, U64), Value.DecodeErr)
 parse_dict = |bytes, pos, depth, entries, previous| match bytes.get(pos) {
 	Err(OutOfBounds) => Err(UnexpectedEnd)
 	Ok('e') => Ok((Dictionary(entries), pos + 1))

@@ -1,5 +1,5 @@
 ## The `info` dict of a .torrent file, validated like go-libs' Info.Validate.
-import Bencoded
+import Value
 import Fields
 import Fixtures
 import MetaTypes
@@ -25,7 +25,7 @@ InfoDict :: [].{
 	}
 }
 
-parse_file : Bencoded -> Try(MetaTypes.FileEntry, MetaTypes.MetaInfoErr)
+parse_file : Value -> Try(MetaTypes.FileEntry, MetaTypes.MetaInfoErr)
 parse_file = |value| {
 	dict = Fields.as_dict(value, "file")?
 	length = Fields.int(dict, "length")?

@@ -1,20 +1,20 @@
 ## Typed access to the fields of a bencoded dictionary.
-import Bencoded
+import Value
 import MetaTypes
 
 Fields :: [].{
-	Dictionary : Dict(List(U8), Bencoded)
+	Dictionary : Dict(List(U8), Value)
 
-	get : Dictionary, Str -> Try(Bencoded, [KeyNotFound])
+	get : Dictionary, Str -> Try(Value, [KeyNotFound])
 	get = |dict, name| dict.get(Str.to_utf8(name))
 
-	as_dict : Bencoded, Str -> Try(Dictionary, MetaTypes.MetaInfoErr)
+	as_dict : Value, Str -> Try(Dictionary, MetaTypes.MetaInfoErr)
 	as_dict = |value, name| match value {
 		Dictionary(entries) => Ok(entries)
 		_ => Err(WrongType(name))
 	}
 
-	required : Dictionary, Str -> Try(Bencoded, MetaTypes.MetaInfoErr)
+	required : Dictionary, Str -> Try(Value, MetaTypes.MetaInfoErr)
 	required = |dict, name| get(dict, name).map_err(|_| Missing(name))
 
 	int : Dictionary, Str -> Try(I64, MetaTypes.MetaInfoErr)
@@ -58,7 +58,7 @@ Fields :: [].{
 	}
 }
 
-str_of : Bencoded -> List(Str)
+str_of : Value -> List(Str)
 str_of = |value| match value {
 	ByteString(text) => Str.from_utf8(text).map_ok(|valid| [valid]).ok_or([])
 	_ => []

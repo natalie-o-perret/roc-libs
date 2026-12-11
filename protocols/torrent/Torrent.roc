@@ -1,5 +1,5 @@
 ## BitTorrent v1 (BEP 3): bencode, and the metainfo of .torrent files.
-import Bencoded
+import Value
 import Decode
 import Encode
 import TorrentFile
@@ -10,10 +10,10 @@ Torrent :: [].{
 
 	## A bencoded value: `Integer`, `ByteString`, `List` or `Dictionary`.
 	## Byte strings and dictionary keys stay `List(U8)`.
-	Value : Bencoded
+	Value : Value
 
 	## Where decoding failed, as a byte offset into the input.
-	DecodeErr : Bencoded.DecodeErr
+	DecodeErr : Value.DecodeErr
 
 	FileEntry : MetaTypes.FileEntry
 	Info : MetaTypes.Info
