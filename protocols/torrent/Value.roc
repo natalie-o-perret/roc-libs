@@ -1,11 +1,11 @@
 ## A bencoded value. Byte strings stay bytes, since torrents carry binary
 ## data such as piece hashes. Dictionary keys are byte strings too.
-Bencoded := [Integer(I64), ByteString(List(U8)), List(List(Bencoded)), Dictionary(Dict(List(U8), Bencoded))].{
+Value := [Integer(I64), ByteString(List(U8)), List(List(Value)), Dictionary(Dict(List(U8), Value))].{
 
 	## Where decoding failed, as a byte offset into the input.
 	DecodeErr : [UnexpectedEnd, UnexpectedByte(U64), InvalidInteger(U64), InvalidLength(U64), UnsortedKeys(U64), TooDeep(U64), TrailingBytes(U64)]
 
-	is_eq : Bencoded, Bencoded -> Bool
+	is_eq : Value, Value -> Bool
 	is_eq = |left, right| match (left, right) {
 		(Integer(a), Integer(b)) => a == b
 		(ByteString(a), ByteString(b)) => a == b

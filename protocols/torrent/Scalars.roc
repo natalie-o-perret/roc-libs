@@ -1,10 +1,10 @@
 ## Bencode integers `i<n>e` and byte string lengths `<n>:`, strictly.
-import Bencoded
+import Value
 
 Scalars :: [].{
 
 	## An integer after its `i`. Rejects `-0`, a `+`, leading zeros and `ie`.
-	integer : List(U8), U64 -> Try((I64, U64), Bencoded.DecodeErr)
+	integer : List(U8), U64 -> Try((I64, U64), Value.DecodeErr)
 	integer = |bytes, start| {
 		{ text, next } = text_until(bytes, start, 'e')?
 		digits = text.drop_prefix("-")
@@ -15,7 +15,7 @@ Scalars :: [].{
 	}
 
 	## A byte string: `<length>:<bytes>`.
-	byte_string : List(U8), U64 -> Try((List(U8), U64), Bencoded.DecodeErr)
+	byte_string : List(U8), U64 -> Try((List(U8), U64), Value.DecodeErr)
 	byte_string = |bytes, start| {
 		{ text, next } = text_until(bytes, start, ':')?
 		valid = is_digits(text) and has_leading_zero(text).not()
@@ -32,7 +32,7 @@ Scalars :: [].{
 }
 
 ## The text between `start` and the next `terminator`, and the offset after it.
-text_until : List(U8), U64, U8 -> Try({ text : Str, next : U64 }, Bencoded.DecodeErr)
+text_until : List(U8), U64, U8 -> Try({ text : Str, next : U64 }, Value.DecodeErr)
 text_until = |bytes, start, terminator| {
 	rest = bytes.drop_first(start)
 	len = rest.find_first_index(|byte| byte == terminator).map_err(|_| UnexpectedEnd)?

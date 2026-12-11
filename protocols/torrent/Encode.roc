@@ -1,9 +1,9 @@
 ## Bencode encoding. Dictionary keys are written sorted, as the spec requires.
-import Bencoded
+import Value
 import ByteOrder
 
 Encode :: [].{
-	encode : Bencoded -> List(U8)
+	encode : Value -> List(U8)
 	encode = |value| match value {
 		Integer(number) => Str.to_utf8("i${number.to_str()}e")
 		ByteString(bytes) => Str.to_utf8("${bytes.len().to_str()}:").concat(bytes)
