@@ -35,6 +35,8 @@ roc check main.roc
 roc test main.roc
 ```
 
+Each `.roc` file stays at 100 lines max, tests included. CI checks it.
+
 ## Licence
 
 MIT.
