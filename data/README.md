@@ -97,6 +97,43 @@ instruction data, and leading instruction whitespace, which cannot round-trip
 through the normalised tree. `format` uses compact rendering, not indentation:
 inserting whitespace would change mixed content. It does not add a final newline.
 
+## YamlCodec
+
+Pure configuration-oriented YAML decoding, encoding and formatting, using the
+same value tree as `JsonCodec` and `TomlCodec`.
+
+```roc
+import data.YamlCodec
+
+value = YamlCodec.decode("server:\n  port: 8080\n  enabled: true\nusers:\n- name: Alex")?
+YamlCodec.encode(value)?
+YamlCodec.format("z: yes\na: null")? # {"a":null,"z":"yes"}, with a final newline
+```
+
+Supports string-keyed block mappings, block sequences (including compact nested
+collections and indentless mapping values), single-line flow arrays/mappings,
+comments, single-line quoted strings and conservative plain scalars. Optional
+document markers must be on their own lines. CRLF/CR line endings and an initial
+UTF-8 BOM are accepted. Duplicate keys and invalid indentation fail.
+
+Plain scalar resolution follows YAML 1.2 core spellings: `null` / `~`, booleans,
+decimal integers/floats, octal and hex. `yes`, `no`, `on`, `off` and dates remain
+strings. Decimal values are normalised lexically, without floating-point rounding.
+Octal/hex values must fit a positive signed 64-bit integer.
+
+This is not a complete YAML 1.2 parser. Aliases, anchors, tags, directives,
+multiline scalars/flow collections, complex or non-string mapping keys, implicit
+flow pairs and special floats are unsupported. Plain scalars containing quotes
+or flow brackets must be quoted instead. Double-quoted strings support the
+basic escapes shared with TOML, plus `\u` / `\U`, not every YAML escape.
+Unsupported input returns an error, never a partial document.
+`InvalidYaml(line)` / `UnsupportedYaml(line)` carry 1-based physical line numbers.
+
+Encoding reuses the JSON encoder to produce deterministic JSON-style flow YAML,
+with sorted keys, exact number tokens and a final newline. Non-printable string
+characters are escaped. Formatting drops comments and original layout.
+Both directions cap nesting at 128 containers. No process or foreign library is used.
+
 ## Data
 
 Walk or transform the same values returned by `JsonCodec.decode`.

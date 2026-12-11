@@ -9,7 +9,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 | Directory | Modules | Scope |
 | --- | --- | --- |
 | [`api-docs`](api-docs) | `ApiDocs` | API documentation pages: Scalar and Swagger UI |
-| [`data`](data) | `Data`, `Pretty`, `JsonCodec`, `TomlCodec`, `XmlCodec`, `JsonPrettifier`, `JsonValidator`, `Base64` | Data traversal, transformation, tree/table rendering, JSON/TOML/XML codecs, Base64 |
+| [`data`](data) | `Data`, `Pretty`, `JsonCodec`, `TomlCodec`, `XmlCodec`, `YamlCodec`, `JsonPrettifier`, `JsonValidator`, `Base64` | Data traversal, transformation, tree/table rendering, JSON/TOML/XML/YAML codecs, Base64 |
 | [`protocols/ftp`](protocols/ftp) | `Ftp` | FTP replies, commands and data connection addresses |
 | [`protocols/irc`](protocols/irc) | `Irc` | IRC building blocks |
 | [`protocols/sftp`](protocols/sftp) | `Sftp` | SFTP v3 framing, attributes and typed file/directory requests and replies |
