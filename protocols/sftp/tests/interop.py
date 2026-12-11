@@ -15,6 +15,10 @@ def frame(kind, payload):
     return struct.pack(">IB", len(payload) + 1, kind) + payload
 
 
+def string(data):
+    return struct.pack(">I", len(data)) + data
+
+
 def exact(pipe, count):
     result = b""
     while len(result) < count:
@@ -72,6 +76,42 @@ def main(server_path):
             version = check(receive(server))
             assert version[4] == 2 and struct.unpack(">I", version[5:9])[0] == 3
 
+            def exchange(kind, request_id, payload):
+                server.stdin.write(check(frame(kind, struct.pack(">I", request_id) + payload)))
+                server.stdin.flush()
+                reply = check(receive(server))
+                assert struct.unpack(">I", reply[5:9])[0] == request_id, reply
+                return reply
+
+            def ok(kind, request_id, payload):
+                reply = exchange(kind, request_id, payload)
+                assert reply[4] == 101 and struct.unpack(">I", reply[9:13])[0] == 0, reply
+
+            source_path = str(Path(temporary) / "source.bin").encode()
+            target_path = str(Path(temporary) / "renamed.bin").encode()
+            opened = exchange(3, 44, string(source_path) + struct.pack(">II", 27, 0))
+            assert opened[4] == 102, opened
+            handle_size = struct.unpack(">I", opened[9:13])[0]
+            handle = opened[13:]
+            assert len(handle) == handle_size <= 256, opened
+
+            data = bytes(range(256)) * 2
+            ok(6, 45, string(handle) + struct.pack(">Q", 0) + string(data))
+            content = exchange(5, 46, string(handle) + struct.pack(">QI", 0, len(data)))
+            assert content[4] == 103 and content[9:] == string(data), content
+            before = exchange(8, 47, string(handle))
+            assert before[4] == 105 and struct.unpack(">I", before[9:13])[0] & 1
+            assert struct.unpack(">Q", before[13:21])[0] == len(data), before
+            ok(10, 48, string(handle) + struct.pack(">IQ", 1, 0))
+            after = exchange(8, 49, string(handle))
+            assert after[4] == 105 and struct.unpack(">Q", after[13:21])[0] == 0, after
+            ok(4, 50, string(handle))
+            ok(18, 51, string(source_path) + string(target_path))
+            ok(13, 52, string(target_path))
+            folder = str(Path(temporary) / "folder").encode()
+            ok(14, 53, string(folder) + struct.pack(">I", 0))
+            ok(15, 54, string(folder))
+
             path = temporary.encode()
             server.stdin.write(check(frame(17, struct.pack(">II", 43, len(path)) + path)))
             server.stdin.flush()
@@ -93,7 +133,7 @@ def main(server_path):
             server.stdout.close()
             server.stderr.close()
         assert server.returncode == 0, server.returncode
-    print("100 frames and 32 attribute records matched struct, OpenSSH VERSION, ATTRS and STATUS round-trips passed over local pipes")
+    print("100 frames and 32 attribute records matched struct, OpenSSH file create/write/read/truncate/rename/remove and mkdir/rmdir passed over local pipes")
 
 
 if __name__ == "__main__":

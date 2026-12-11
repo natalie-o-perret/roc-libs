@@ -22,6 +22,12 @@ Fields :: [].{
 	bytes64 : U64 -> List(U8)
 	bytes64 = |value| [56, 48, 40, 32, 24, 16, 8, 0].map(|shift| value.shr_zf_wrap(shift).to_u8_wrap())
 
+	append_bytes : List(U8), List(U8) -> Try(List(U8), [TooLarge])
+	append_bytes = |out, value| match out.len() <= max_packet_size {
+		False => Err(TooLarge)
+		True => if (value.len() > max_packet_size - out.len()) Err(TooLarge) else Ok(out.concat(value))
+	}
+
 	## Bound intermediate buffers, not just the final frame.
 	append_string : List(U8), List(U8) -> Try(List(U8), [TooLarge])
 	append_string = |out, value| {
@@ -52,3 +58,4 @@ expect Fields.string([0, 0, 0, 3, 0, 0xFF, 1, 9]) == Ok(([0, 0xFF, 1], [9]))
 expect Fields.string([0, 0, 0, 0, 9]) == Ok(([], [9]))
 expect Fields.string([0xFF, 0xFF, 0xFF, 0xFF]) == Err(Incomplete)
 expect Fields.append_string([9], [0, 0xFF]) == Ok([9, 0, 0, 0, 2, 0, 0xFF])
+expect Fields.append_bytes([1], [2, 3]) == Ok([1, 2, 3])

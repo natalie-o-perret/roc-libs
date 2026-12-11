@@ -35,7 +35,7 @@ expect Wire.decode([0xFF, 0xFF, 0xFF, 0xFF]) == Err(InvalidLength(0xFFFFFFFF))
 expect Wire.decode([1, 0, 0, 0]) == Err(Incomplete)
 expect {
 	large = List.repeat(0, Fields.max_packet_size)
-	Wire.encode({ kind: 1, payload: large }) == Err(TooLarge) and Fields.append_string(large, []) == Err(TooLarge) and Fields.append_string([], large) == Err(TooLarge)
+	[Wire.encode({ kind: 1, payload: large }), Fields.append_string(large, []), Fields.append_string([], large), Fields.append_bytes(large, [0]), Fields.append_bytes([0], large), Fields.append_bytes(large.append(0), [])].all(|result| result == Err(TooLarge))
 }
 expect {
 	frame = [0, 0, 0, 5, 1, 0, 0, 0, 3]
