@@ -1,4 +1,5 @@
 ## TOML 1.1 adds \e and two-digit Unicode \x escapes.
+import UnicodeHex
 TomlStrings :: [].{
 	Version : [V1_0, V1_1]
 	Err : [InvalidToml(U64), UnsupportedToml(U64), TooDeep]
@@ -40,18 +41,6 @@ unicode : List(U8), U64, U64 -> Try((List(U8), U64), TomlStrings.Err)
 unicode = |bytes, pos, count| {
 	digits = bytes.sublist({ start: pos + 1, len: count })
 	_ = (if (digits.len() == count) Ok({}) else Err(InvalidToml(pos)))?
-	code = digits.fold_try(
-		0.U32,
-		|value, byte| {
-			nibble = match byte {
-				_ if byte >= '0' and byte <= '9' => Ok(byte - '0')
-				_ if byte >= 'a' and byte <= 'f' => Ok(byte - 'a' + 10)
-				_ if byte >= 'A' and byte <= 'F' => Ok(byte - 'A' + 10)
-				_ => Err(InvalidToml(pos))
-			}?
-			Ok(value.shl_wrap(4).bitwise_or(nibble.to_u32()))
-		},
-	)?
-	text = Str.from_utf32_be([24, 16, 8, 0].map(|shift| code.shr_zf_wrap(shift).to_u8_wrap())) ? |_| InvalidToml(pos)
+	text = UnicodeHex.read(digits) ? |_| InvalidToml(pos)
 	Ok((Str.to_utf8(text), pos + 1 + count))
 }
