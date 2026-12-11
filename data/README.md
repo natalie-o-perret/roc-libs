@@ -2,6 +2,25 @@
 
 Structured-data codecs and formatting for Roc.
 
+## Validation profiles
+
+Each codec exposes `validate(text, version)` with an explicit profile:
+
+| Codec | Profiles | Existing decode default |
+| --- | --- | --- |
+| `JsonCodec` | `Rfc4627`, `Rfc7159`, `Rfc8259` | RFC 8259 |
+| `TomlCodec` | `V1_0`, `V1_1` | TOML 1.0 |
+| `XmlCodec` | `V1_0`, `V1_1` | XML 1.0 Fifth Edition |
+| `YamlCodec` | `V1_1`, `V1_2` | YAML 1.2 core resolution |
+
+Validation checks syntax/version rules, not JSON Schema, XML DTD/XSD or
+application-level schemas. TOML/XML/YAML still have the supported grammar
+subsets described below. `Ok({})` means that grammar was checked completely.
+`UnsupportedToml`, `UnsupportedXml` and `UnsupportedYaml` mean validation is
+incomplete, not that the input is valid or invalid. `TooDeep` is a resource
+limit, not a syntax error. Declaration mismatches and unknown declared versions
+also have separate errors. Do not collapse all failures into "invalid format".
+
 ## JsonCodec
 
 Decode JSON of any shape into a value tree, then encode, format or compact it.
@@ -34,8 +53,10 @@ or array root, while the later RFCs allow any value. All inputs to these APIs
 are UTF-8. `JsonValidator.check_version(bytes, version)` also rejects malformed
 UTF-8 with `InvalidUtf8(offset)`, unlike the older grammar-only `check` helper.
 This is not JSON Schema validation, and JSON5 is a separate format, not a version.
-The validator retains its 10000-container bound, independently of the tree
-decoder's 128-container bound. Escaped unpaired surrogates fit JSON's ABNF and
+The versioned validator reports `TooDeep` beyond its 10000-container bound,
+independently of the tree decoder's 128-container bound. The older `check`
+helper retains its `InvalidJson(offset)` depth error for compatibility.
+Escaped unpaired surrogates fit JSON's ABNF and
 can pass syntax validation even though the decoded Unicode tree rejects them.
 
 ## TomlCodec

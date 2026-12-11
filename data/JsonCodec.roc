@@ -13,7 +13,7 @@ JsonCodec :: [].{
 	Version : JsonValidator.Version
 
 	## RFC 4627 requires an object/array root. RFC 7159/8259 allow any value.
-	validate : Str, Version -> Try({}, [InvalidJson(U64), InvalidUtf8(U64)])
+	validate : Str, Version -> Try({}, [InvalidJson(U64), InvalidUtf8(U64), TooDeep])
 	validate = |text, version| JsonValidator.check_version(Str.to_utf8(text), version)
 
 	## Exactly one JSON value, with at most 128 nested containers.
@@ -74,3 +74,7 @@ expect JsonCodec.validate("\"\\ud800\"", Rfc8259) == Ok({})
 expect JsonCodec.validate(Str.repeat("[", 129).concat("0").concat(Str.repeat("]", 129)), Rfc8259) == Ok({})
 expect JsonValidator.check_version(['"', 0xFF, '"'], Rfc8259) == Err(InvalidUtf8(1))
 expect JsonValidator.check_version(['"', 0xC0, 0xAF, '"'], Rfc7159) == Err(InvalidUtf8(1))
+expect JsonCodec.validate(Str.repeat("[", 10001).concat("0").concat(Str.repeat("]", 10001)), Rfc8259) == Err(TooDeep)
+expect [Rfc4627, Rfc7159, Rfc8259].all(|version| JsonCodec.validate(Str.repeat("[", 10000).concat("0").concat(Str.repeat("]", 10000)), version) == Ok({}))
+expect JsonCodec.validate(Str.repeat("{\"a\":", 10001).concat("0").concat(Str.repeat("}", 10001)), Rfc8259) == Err(TooDeep)
+expect JsonCodec.validate("{\"text\":\"${Str.repeat("[", 10001)}\"}", Rfc8259) == Ok({})
