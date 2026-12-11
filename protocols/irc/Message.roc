@@ -1,11 +1,13 @@
-## IRC messages: parse and format lines, with IRCv3 tags (RFC 1459, RFC 2812).
-Irc :: [].{
+## An IRC message: parse and format lines, with IRCv3 tags (RFC 1459, RFC 2812).
+## The command is uppercased on parse. The last param is the trailing one.
+Message := { tags : Dict(Str, Str), prefix : [NoPrefix, Prefix({ nick : Str, user : Str, host : Str })], command : Str, params : List(Str) }.{
 
 	## `nick!user@host`, or just a server name in `nick`.
 	Prefix : { nick : Str, user : Str, host : Str }
 
-	## The command is uppercased on parse. The last param is the trailing one.
-	Message : { tags : Dict(Str, Str), prefix : [NoPrefix, Prefix(Prefix)], command : Str, params : List(Str) }
+	is_eq : Message, Message -> Bool
+	is_eq = |left, right|
+		left.tags == right.tags and left.prefix == right.prefix and left.command == right.command and left.params == right.params
 
 	ParseErr : [Empty, NoSpaceAfterTags, NoSpaceAfterPrefix, NoCommand]
 
@@ -64,7 +66,7 @@ Irc :: [].{
 }
 
 ## `@tags rest`, or no tags at all.
-split_tags : Str -> Try((Dict(Str, Str), Str), Irc.ParseErr)
+split_tags : Str -> Try((Dict(Str, Str), Str), Message.ParseErr)
 split_tags = |line|
 	if (line.starts_with("@"))
 		line.split_first(" ")
@@ -74,7 +76,7 @@ split_tags = |line|
 		Ok((Dict.empty(), line))
 
 ## `:prefix rest`, or no prefix at all.
-split_prefix : Str -> Try(([NoPrefix, Prefix(Irc.Prefix)], Str), Irc.ParseErr)
+split_prefix : Str -> Try(([NoPrefix, Prefix(Message.Prefix)], Str), Message.ParseErr)
 split_prefix = |line|
 	if (line.starts_with(":"))
 		line.split_first(" ")
@@ -96,7 +98,7 @@ split_params = |rest, params|
 			Err(NotFound) => params.append(rest)
 		}
 
-parse_prefix : Str -> Irc.Prefix
+parse_prefix : Str -> Message.Prefix
 parse_prefix = |text| {
 	(name, host) = match text.split_first("@") {
 		Ok({ before, after }) => (before, after)
@@ -108,7 +110,7 @@ parse_prefix = |text| {
 	}
 }
 
-format_prefix : Irc.Prefix -> Str
+format_prefix : Message.Prefix -> Str
 format_prefix = |{ nick, user, host }| {
 	with_user = if (user == "") nick else "${nick}!${user}"
 	if (host == "") with_user else "${with_user}@${host}"
@@ -189,25 +191,25 @@ strip_crlf = |text|
 	else
 		text
 
-server : Str -> [NoPrefix, Prefix(Irc.Prefix)]
+server : Str -> [NoPrefix, Prefix(Message.Prefix)]
 server = |name| Prefix({ nick: name, user: "", host: "" })
 
-expect Irc.parse("PING :irc.example.com") == Ok({ tags: Dict.empty(), prefix: NoPrefix, command: "PING", params: ["irc.example.com"] })
-expect Irc.parse(":nick!user@host PRIVMSG #channel :hello world\r\n") == Ok({ tags: Dict.empty(), prefix: Prefix({ nick: "nick", user: "user", host: "host" }), command: "PRIVMSG", params: ["#channel", "hello world"] })
-expect Irc.parse(":irc.example.com 001 nick :Welcome to the IRC network, nick!") == Ok({ tags: Dict.empty(), prefix: server("irc.example.com"), command: "001", params: ["nick", "Welcome to the IRC network, nick!"] })
-expect Irc.parse("@time=2024-01-01T00:00:00Z;msgid=abc :nick!u@h PRIVMSG #c :hey").map_ok(|msg| msg.tags) == Ok(Dict.from_list([("time", "2024-01-01T00:00:00Z"), ("msgid", "abc")]))
-expect Irc.parse("CAP * LS :sasl multi-prefix").map_ok(|msg| msg.params) == Ok(["*", "LS", "sasl multi-prefix"])
-expect Irc.parse("privmsg   #c   :x").map_ok(|msg| (msg.command, msg.params)) == Ok(("PRIVMSG", ["#c", "x"]))
-expect Irc.parse("\r\n") == Err(Empty)
-expect Irc.parse("@a=b") == Err(NoSpaceAfterTags)
-expect Irc.parse(":nick") == Err(NoSpaceAfterPrefix)
-expect Irc.parse(":nick ") == Err(NoCommand)
-expect Irc.parse("@tag=semi\\:space\\sback\\\\slash\\r\\nunknown\\qtrailing\\ PRIVMSG nick :hi").map_ok(|msg| msg.tags.get("tag")) == Ok(Ok("semi;space back\\slash\r\nunknownqtrailing"))
+expect Message.parse("PING :irc.example.com") == Ok({ tags: Dict.empty(), prefix: NoPrefix, command: "PING", params: ["irc.example.com"] })
+expect Message.parse(":nick!user@host PRIVMSG #channel :hello world\r\n") == Ok({ tags: Dict.empty(), prefix: Prefix({ nick: "nick", user: "user", host: "host" }), command: "PRIVMSG", params: ["#channel", "hello world"] })
+expect Message.parse(":irc.example.com 001 nick :Welcome to the IRC network, nick!") == Ok({ tags: Dict.empty(), prefix: server("irc.example.com"), command: "001", params: ["nick", "Welcome to the IRC network, nick!"] })
+expect Message.parse("@time=2024-01-01T00:00:00Z;msgid=abc :nick!u@h PRIVMSG #c :hey").map_ok(|msg| msg.tags) == Ok(Dict.from_list([("time", "2024-01-01T00:00:00Z"), ("msgid", "abc")]))
+expect Message.parse("CAP * LS :sasl multi-prefix").map_ok(|msg| msg.params) == Ok(["*", "LS", "sasl multi-prefix"])
+expect Message.parse("privmsg   #c   :x").map_ok(|msg| (msg.command, msg.params)) == Ok(("PRIVMSG", ["#c", "x"]))
+expect Message.parse("\r\n") == Err(Empty)
+expect Message.parse("@a=b") == Err(NoSpaceAfterTags)
+expect Message.parse(":nick") == Err(NoSpaceAfterPrefix)
+expect Message.parse(":nick ") == Err(NoCommand)
+expect Message.parse("@tag=semi\\:space\\sback\\\\slash\\r\\nunknown\\qtrailing\\ PRIVMSG nick :hi").map_ok(|msg| msg.tags.get("tag")) == Ok(Ok("semi;space back\\slash\r\nunknownqtrailing"))
 
 ## Formatting then re-parsing gives the same message back.
 roundtrip : Str -> Bool
-roundtrip = |line| match Irc.parse(line) {
-	Ok(msg) => Irc.parse(Irc.format(msg)) == Ok(msg)
+roundtrip = |line| match Message.parse(line) {
+	Ok(msg) => Message.parse(Message.format(msg)) == Ok(msg)
 	Err(_) => False
 }
 
@@ -217,10 +219,10 @@ expect roundtrip(":irc.example.com 001 nick :Welcome")
 expect roundtrip("CAP * LS :sasl multi-prefix")
 expect roundtrip(":nick!user PRIVMSG #c hi")
 expect roundtrip("@a=x\\sy\\:z;flag PRIVMSG #c :")
-expect Irc.format({ tags: Dict.from_list([("+reply", "parent"), ("msgid", "child")]), prefix: NoPrefix, command: "PRIVMSG", params: ["nick", "hi"] }) == "@msgid=child;+reply=parent PRIVMSG nick hi"
-expect Irc.input_too_long("@${Str.repeat("a", 4094)} PING x").not()
-expect Irc.input_too_long("@${Str.repeat("a", 4095)} PING x")
-expect Irc.input_too_long(Str.repeat("a", 511))
-expect Irc.input_too_long("${Str.repeat("a", 510)}\r\n").not()
-expect Irc.parse("PING :irc.example.com").map_ok(Irc.format) == Ok("PING irc.example.com")
-expect Irc.parse(":nick!user PRIVMSG #c :hi there").map_ok(Irc.format) == Ok(":nick!user PRIVMSG #c :hi there")
+expect Message.format({ tags: Dict.from_list([("+reply", "parent"), ("msgid", "child")]), prefix: NoPrefix, command: "PRIVMSG", params: ["nick", "hi"] }) == "@msgid=child;+reply=parent PRIVMSG nick hi"
+expect Message.input_too_long("@${Str.repeat("a", 4094)} PING x").not()
+expect Message.input_too_long("@${Str.repeat("a", 4095)} PING x")
+expect Message.input_too_long(Str.repeat("a", 511))
+expect Message.input_too_long("${Str.repeat("a", 510)}\r\n").not()
+expect Message.parse("PING :irc.example.com").map_ok(Message.format) == Ok("PING irc.example.com")
+expect Message.parse(":nick!user PRIVMSG #c :hi there").map_ok(Message.format) == Ok(":nick!user PRIVMSG #c :hi there")

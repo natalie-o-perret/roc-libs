@@ -1,1 +1,1 @@
-package [Irc] {}
+package [Message] {}

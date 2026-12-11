@@ -1,5 +1,5 @@
 ## Re-indent JSON for humans, with tabs or a number of spaces per level.
-JsonPretty :: [].{
+JsonText :: [].{
 
 	## One indentation level.
 	Indent : [Tab, Spaces(U8)]
@@ -88,12 +88,12 @@ is_space = |byte| byte == ' ' or byte == '\n' or byte == '\r' or byte == '\t'
 newline : Pad, U64 -> List(U8)
 newline = |pad, depth| ['\n'].concat(List.repeat(pad.fill, depth * pad.width))
 
-expect JsonPretty.reindent_str("{\"a\":[1,2],\"b\":{}}", Spaces(2)) == "{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": {}\n}"
-expect JsonPretty.reindent_str("{\"a\":[1]}", Tab) == "{\n\t\"a\": [\n\t\t1\n\t]\n}"
-expect JsonPretty.reindent_str("{\"a\":[1]}", Spaces(4)) == "{\n    \"a\": [\n        1\n    ]\n}"
-expect JsonPretty.reindent_str("[1,2]", Spaces(0)) == "[\n1,\n2\n]"
-expect JsonPretty.reindent_str("[\"x,{\\\"y\\\":[]}\" , [ ]]", Spaces(2)) == "[\n  \"x,{\\\"y\\\":[]}\",\n  []\n]"
-expect JsonPretty.reindent_str(" 42 ", Spaces(2)) == "42"
-expect JsonPretty.reindent_str("]]", Spaces(2)) == "\n]\n]"
+expect JsonText.reindent_str("{\"a\":[1,2],\"b\":{}}", Spaces(2)) == "{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": {}\n}"
+expect JsonText.reindent_str("{\"a\":[1]}", Tab) == "{\n\t\"a\": [\n\t\t1\n\t]\n}"
+expect JsonText.reindent_str("{\"a\":[1]}", Spaces(4)) == "{\n    \"a\": [\n        1\n    ]\n}"
+expect JsonText.reindent_str("[1,2]", Spaces(0)) == "[\n1,\n2\n]"
+expect JsonText.reindent_str("[\"x,{\\\"y\\\":[]}\" , [ ]]", Spaces(2)) == "[\n  \"x,{\\\"y\\\":[]}\",\n  []\n]"
+expect JsonText.reindent_str(" 42 ", Spaces(2)) == "42"
+expect JsonText.reindent_str("]]", Spaces(2)) == "\n]\n]"
 expect step({ fill: ' ', width: 2 }, { depth: 1, mode: Code }, ',') == ({ depth: 1, mode: Code }, Many([',', '\n', ' ', ' ']))
 expect step({ fill: ' ', width: 2 }, { depth: 1, mode: InStr }, ' ') == ({ depth: 1, mode: InStr }, One(' '))
