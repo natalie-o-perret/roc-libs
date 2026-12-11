@@ -8,7 +8,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 
 | Directory | Modules | Scope |
 | --- | --- | --- |
-| [`data`](data) | `JsonText` | Structured-data formatting |
+| [`data`](data) | `JsonFormatter` | Structured-data formatting |
 | [`protocols/irc`](protocols/irc) | `Message` | IRC building blocks |
 | [`protocols/torrent`](protocols/torrent) | `Bencode` | BitTorrent building blocks |
 
@@ -21,7 +21,7 @@ app [main!] {
 	data: "../roc-libs/data/main.roc",
 }
 
-import data.JsonText
+import data.JsonFormatter
 ```
 
 ## Development
