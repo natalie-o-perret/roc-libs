@@ -20,3 +20,20 @@ Byte strings and dictionary keys stay `List(U8)`, since torrents carry binary da
 Decoding is strict, like the spec: no leading zeros, no `-0` or `+`, dictionary keys strictly sorted, nothing after the value, 64 nesting levels max.
 Errors carry the byte offset where decoding failed.
 Encoding always writes dictionary keys sorted.
+
+### Metainfo
+
+Reads a .torrent file into a `MetaInfo` record and validates it the way go-libs' `metainfo` does.
+
+```roc
+meta = Torrent.read_metainfo(bytes)?
+
+meta.info.name                  # "debian-13.8.0-amd64-netinst.iso"
+meta.info.files                 # Single(794820608), or Multi([{ path, length }, ...])
+Torrent.total_length(meta.info) # 794820608
+Torrent.info_hash_hex(meta)     # "e75a1a6b922815d64cfa9b8904208d3a85143495"
+Torrent.trackers(meta)          # announce first, then announce-list, trimmed and deduplicated
+```
+
+Errors say what's wrong, like `Missing("pieces")` or `PieceCount({ got: 1, want: 2 })`.
+The info hash is a SHA-1, done in pure Roc since the builtin `Crypto` has no SHA-1. It's only there for BitTorrent ids, not for anything security-related.
