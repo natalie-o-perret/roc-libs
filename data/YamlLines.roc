@@ -1,19 +1,21 @@
 import YamlLex
 
 YamlLines :: [].{
-	read : Str -> Try(List(YamlLex.Line), YamlLex.Err)
-	read = |text| {
+	read : Str, YamlLex.Version -> Try(List(YamlLex.Line), YamlLex.Err)
+	read = |text, version| {
 		bytes = Str.to_utf8(text)
 		content = if (bytes.take_first(3) == [0xEF, 0xBB, 0xBF]) bytes.drop_first(3) else bytes
-		collect(content, [], [], 1)
+		collect(content, [], [], 1, version)
 	}
 }
 
-collect : List(U8), List(U8), List(YamlLex.Line), U64 -> Try(List(YamlLex.Line), YamlLex.Err)
-collect = |bytes, current, out, number| match bytes {
+collect : List(U8), List(U8), List(YamlLex.Line), U64, YamlLex.Version -> Try(List(YamlLex.Line), YamlLex.Err)
+collect = |bytes, current, out, number, version| match bytes {
 	[] => add(current, out, number)
-	['\r', '\n', .. as rest] => collect(rest, [], add(current, out, number)?, number + 1)
-	['\n', .. as rest] | ['\r', .. as rest] => collect(rest, [], add(current, out, number)?, number + 1)
+	['\r', '\n', .. as rest] => collect(rest, [], add(current, out, number)?, number + 1, version)
+	['\n', .. as rest] | ['\r', .. as rest] => collect(rest, [], add(current, out, number)?, number + 1, version)
+	[0xC2, 0x85, .. as rest] if version == V1_1 => collect(rest, [], add(current, out, number)?, number + 1, version)
+	[0xE2, 0x80, byte, .. as rest] if version == V1_1 and (byte == 0xA8 or byte == 0xA9) => collect(rest, [], add(current, out, number)?, number + 1, version)
 	[byte, .. as rest] => {
 		bad = (byte < 32 and byte != '\t') or byte == 127 or (
 			byte == 0xC2 and match rest {
@@ -22,7 +24,7 @@ collect = |bytes, current, out, number| match bytes {
 			}
 		)
 		_ = (if (!bad) Ok({}) else Err(InvalidYaml(number)))?
-		collect(rest, current.append(byte), out, number)
+		collect(rest, current.append(byte), out, number, version)
 	}
 }
 

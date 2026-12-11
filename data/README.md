@@ -143,6 +143,8 @@ import data.YamlCodec
 value = YamlCodec.decode("server:\n  port: 8080\n  enabled: true\nusers:\n- name: Alex")?
 YamlCodec.encode(value)?
 YamlCodec.format("z: yes\na: null")? # {"a":null,"z":"yes"}, with a final newline
+YamlCodec.validate("%YAML 1.1\n---\nenabled: yes", V1_1)?
+YamlCodec.decode_version("[yes, 012, 1:20]", V1_1)? # true, 10, 80
 ```
 
 Supports string-keyed block mappings, block sequences (including compact nested
@@ -151,22 +153,39 @@ comments, single-line quoted strings and conservative plain scalars. Optional
 document markers must be on their own lines. CRLF/CR line endings and an initial
 UTF-8 BOM are accepted. Duplicate keys and invalid indentation fail.
 
-Plain scalar resolution follows YAML 1.2 core spellings: `null` / `~`, booleans,
-decimal integers/floats, octal and hex. `yes`, `no`, `on`, `off` and dates remain
-strings. Decimal values are normalised lexically, without floating-point rounding.
-Octal/hex values must fit a positive signed 64-bit integer.
+`Version` is `V1_1` or `V1_2`. Existing entry points default to YAML 1.2 core
+resolution. `validate`, `decode_version`, `encode_version` and `format_version`
+select the rules explicitly. A `%YAML` directive must match the requested
+version and must be followed by `---`. Mismatches and unknown versions report
+`YamlVersionMismatch` and `UnsupportedYamlVersion`, without silently falling back.
 
-This is not a complete YAML 1.2 parser. Aliases, anchors, tags, directives,
+YAML 1.2 core resolution recognises `null` / `~`, booleans, decimal integers
+and floats, octal and hex. `yes`, `no`, `on`, `off` and dates remain strings.
+YAML 1.1 uses its legacy boolean/integer/float types, including yes/no/on/off,
+leading-zero octal, binary, numeric underscores and base-60 numbers.
+For example `012` means 10 in 1.1, but 12 in 1.2. Scientific notation in 1.1
+requires a decimal point and an explicit exponent sign. Legacy timestamps are
+unsupported rather than silently decoded as strings. Quoting forces string
+interpretation in both versions. Non-ASCII NEL/LS/PS breaks are recognised only
+in 1.1. Decimal numbers are normalised lexically, without floating-point rounding.
+Base-prefixed values must fit signed 64-bit integers. Base-60 accumulation is
+bounded to unsigned 64-bit magnitude. Range exhaustion reports unsupported input.
+
+This is not a complete YAML 1.1/1.2 parser. Aliases, anchors, tags, other directives,
 multiline scalars/flow collections, complex or non-string mapping keys, implicit
 flow pairs and special floats are unsupported. Plain scalars containing quotes
 or flow brackets must be quoted instead. Double-quoted strings support the
 basic escapes shared with TOML, plus `\u` / `\U`, not every YAML escape.
-Unsupported input returns an error, never a partial document.
+Unsupported input returns an error, never a partial document. `UnsupportedYaml`
+means unvalidated, not valid or invalid. Depth exhaustion reports `TooDeep`.
 `InvalidYaml(line)` / `UnsupportedYaml(line)` carry 1-based physical line numbers.
 
 Encoding reuses the JSON encoder to produce deterministic JSON-style flow YAML,
-with sorted keys, exact number tokens and a final newline. Non-printable string
-characters are escaped. Formatting drops comments and original layout.
+with sorted keys and a final newline. YAML 1.1 encoding adds a decimal point and
+exponent sign where needed to preserve numeric interpretation, without rounding.
+That normalises the number token's spelling. NEL/LS/PS and non-printable string
+characters are escaped so strings survive both profiles. Other 1.2 number tokens
+stay exact. Formatting drops comments and original layout.
 Both directions cap nesting at 128 containers. No process or foreign library is used.
 
 ## Data

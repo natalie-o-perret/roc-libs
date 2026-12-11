@@ -1,7 +1,9 @@
-import TomlLex
+import TomlStrings
 
 YamlLex :: [].{
-	Err : [InvalidYaml(U64), UnsupportedYaml(U64)]
+	Version : [V1_1, V1_2]
+	Err : [InvalidYaml(U64), UnsupportedYaml(U64), YamlVersionMismatch({ expected : Version, declared : Version }), UnsupportedYamlVersion(Str), TooDeep]
+	FormatErr : [InvalidYaml(U64), UnsupportedYaml(U64), YamlVersionMismatch({ expected : Version, declared : Version }), UnsupportedYamlVersion(Str), TooDeep, InvalidNumber(Str)]
 	Line : { indent : U64, text : Str, number : U64 }
 	space : List(U8), U64 -> U64
 	space = |bytes, pos| match bytes.get(pos) {
@@ -30,7 +32,7 @@ YamlLex :: [].{
 	dash : Str -> Bool
 	dash = |text| text == "-" or text.starts_with("- ") or text.starts_with("-\t")
 	quoted : List(U8), U64, U64 -> Try((Str, U64), Err)
-	quoted = |bytes, pos, line| if (bytes.get(pos) == Ok('\'')) single(bytes, pos + 1, line, []) else TomlLex.string(bytes, pos).map_err(|_| UnsupportedYaml(line))
+	quoted = |bytes, pos, line| if (bytes.get(pos) == Ok('\'')) single(bytes, pos + 1, line, []) else TomlStrings.read(bytes, pos, V1_1).map_err(|_| UnsupportedYaml(line))
 }
 
 trim_end : List(U8), U64 -> U64

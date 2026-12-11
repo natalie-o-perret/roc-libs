@@ -1,5 +1,5 @@
-## Pure YAML 1.2 configuration subset, with string-keyed mappings.
-# shortcut: aliases, tags, multiline scalars and multi-document streams need dedicated grammar before claiming YAML 1.2 compliance.
+## Pure YAML 1.1/1.2 configuration subset, with string-keyed mappings.
+# shortcut: aliases, tags, multiline scalars and multi-document streams need dedicated grammar before claiming full YAML compliance.
 import DataValue
 import YamlLex
 import YamlDecode
@@ -7,12 +7,21 @@ import YamlEncode
 
 YamlCodec :: [].{
 	Value : DataValue
+	Version : YamlLex.Version
 	decode : Str -> Try(Value, YamlLex.Err)
 	decode = YamlDecode.read
+	decode_version : Str, Version -> Try(Value, YamlLex.Err)
+	decode_version = YamlDecode.read_version
+	validate : Str, Version -> Try({}, YamlLex.Err)
+	validate = |text, version| decode_version(text, version).map_ok(|_| {})
 	encode : Value -> Try(Str, [InvalidNumber(Str), TooDeep])
 	encode = YamlEncode.write
-	format : Str -> Try(Str, [InvalidYaml(U64), UnsupportedYaml(U64), InvalidNumber(Str), TooDeep])
+	encode_version : Value, Version -> Try(Str, [InvalidNumber(Str), TooDeep])
+	encode_version = YamlEncode.write_version
+	format : Str -> Try(Str, YamlLex.FormatErr)
 	format = |text| encode(decode(text)?)
+	format_version : Str, Version -> Try(Str, YamlLex.FormatErr)
+	format_version = |text, version| encode_version(decode_version(text, version)?, version)
 }
 
 expect YamlCodec.decode("") == Ok(Null)
@@ -23,7 +32,7 @@ expect YamlCodec.decode("[null, ~, TRUE, false, 012, +1, -.5, 1., 1e+02, 0xFF, 0
 expect YamlCodec.decode("{a: one, 'b': [two, {c: three}], empty:}").is_ok()
 expect YamlCodec.decode("url: https://example.test/x#fragment # comment\ntext: \"# inside\"").is_ok()
 expect ["a: 1\na: 2", "a: {b: 1, b: 2}", "a: [1,,2]", "a: [1 2", "a: 1\n  b: 2", "a:\n\tb: 2", "true: value", "{1: value}", "[a: b]", "a: \"unterminated", "a: '\u(0000)'"].map(YamlCodec.decode).all(Try.is_err)
-expect ["x: &anchor value", "x: *alias", "x: !!str value", "x: |\n  text", "x: >\n  text", "%YAML 1.2\n---\nx: 1", "---\nx: 1\n---\nx: 2", "x: .inf"].map(YamlCodec.decode).all(Try.is_err)
+expect ["x: &anchor value", "x: *alias", "x: !!str value", "x: |\n  text", "x: >\n  text", "---\nx: 1\n---\nx: 2", "x: .inf"].map(YamlCodec.decode).all(Try.is_err)
 expect YamlCodec.format("z: yes\na: null") == Ok("{\"a\":null,\"z\":\"yes\"}\n")
 expect {
 	value = Object(Dict.from_list([("controls", String("\u(0000)\u(007f)\u(0080)\u(FFFF)\n\t😀")), ("values", Array([Null, Boolean(False), Number("-0"), Array([]), Object(Dict.empty())]))]))
@@ -60,3 +69,25 @@ expect List.repeat(0, 256).map_with_index(
 expect YamlCodec.decode("{\"a\":1, '\\u0061':2}").is_ok()
 expect YamlCodec.decode("{\"a\":1, \"\\u0061\":2}").is_err()
 expect ["x: a\u(007f)", "x: a\u(0080)", "x: a\u(FFFF)", "x: a\u(0001)"].map(YamlCodec.decode).all(Try.is_err)
+expect YamlCodec.decode_version("[yes, NO, on, y, 012, 08, 0b10, 1_000, 1:20, 1e3, 1.0e3]", V1_1) == Ok(Array([Boolean(True), Boolean(False), Boolean(True), Boolean(True), Number("10"), String("08"), Number("2"), Number("1000"), Number("80"), String("1e3"), String("1.0e3")]))
+expect YamlCodec.decode_version("[yes, NO, on, y, 012, 08, 0b10, 1_000, 1:20, 1e3, 1.0e3]", V1_2) == Ok(Array([String("yes"), String("NO"), String("on"), String("y"), Number("12"), Number("8"), String("0b10"), String("1_000"), String("1:20"), Number("1e3"), Number("1.0e3")]))
+expect [V1_1, V1_2].all(|version| YamlCodec.validate("[yes, true, null, 123]", version) == Ok({}))
+expect YamlCodec.decode_version("%YAML 1.1\n---\nenabled: YES", V1_1) == Ok(Object(Dict.from_list([("enabled", Boolean(True))])))
+expect YamlCodec.validate("%YAML 1.1\n---\na: 1", V1_2) == Err(YamlVersionMismatch({ expected: V1_2, declared: V1_1 }))
+expect YamlCodec.validate("%YAML 1.2\n---\na: 1", V1_1) == Err(YamlVersionMismatch({ expected: V1_1, declared: V1_2 }))
+expect YamlCodec.validate("%YAML 1.3\n---\na: 1", V1_2) == Err(UnsupportedYamlVersion("1.3"))
+expect YamlCodec.validate("%YAML 1.2\na: 1", V1_2) == Err(InvalidYaml(1))
+expect YamlCodec.validate("%YAMLx 1.2\n---\na: 1", V1_2) == Err(UnsupportedYaml(1))
+expect YamlCodec.decode_version("a: 1\u(0085)b: 2\u(2028)c: 3\u(2029)", V1_1) == Ok(Object(Dict.from_list([("a", Number("1")), ("b", Number("2")), ("c", Number("3"))])))
+expect YamlCodec.decode_version("a: 1\u(0085)b: 2\u(2028)c: 3", V1_2).is_err()
+expect YamlCodec.validate("2001-12-15", V1_1) == Err(UnsupportedYaml(1))
+expect YamlCodec.validate("2001-12-15", V1_2) == Ok({})
+expect YamlCodec.validate("yes: value", V1_1) == Err(UnsupportedYaml(1))
+expect YamlCodec.encode_version(Number("1e2"), V1_1) == Ok("1.0e+2\n")
+expect [V1_1, V1_2].all(
+	|version| {
+		value = Object(Dict.from_list([("on", String("yes")), ("number", Number("1.20e+03")), ("text", String("\u(0085)\u(2028)\u(2029)"))]))
+		YamlCodec.encode_version(value, version).map_ok(|text| YamlCodec.decode_version(text, version)) == Ok(Ok(value))
+	},
+)
+expect YamlCodec.validate(Str.repeat("[", 129).concat("null").concat(Str.repeat("]", 129)), V1_1) == Err(TooDeep)
