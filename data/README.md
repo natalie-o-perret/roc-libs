@@ -53,6 +53,37 @@ already-transformed descendants. It returns a new tree and leaves the original
 unchanged. Both operations stop at the 1st callback error and return it unchanged.
 Unlike mutable Go maps, these immutable values cannot contain cycles.
 
+## Pretty
+
+Render the same data tree as text, without writing to a stream.
+
+```roc
+import data.Pretty
+import data.JsonCodec
+
+value = JsonCodec.decode("[{\"name\":\"Alex\",\"id\":1}]")?
+Pretty.render(value)?
+# | id | name |
+# | --- | --- |
+# | 1 | Alex |
+
+Pretty.tree(value)?
+# └── [0]
+#     ├── "id": 1
+#     └── "name": "Alex"
+```
+
+`render` chooses a Markdown table for arrays of flat objects, and a tree for
+other values. `tree` and `table` select the format explicitly.
+Keys and table columns use lexical order, arrays and rows keep their order.
+Sparse rows have blank cells, while `null` is shown as `null`.
+Explicit tables accept nested values as compact JSON cells.
+
+Strings keep Unicode text, with terminal controls escaped rather than executed.
+Table cells also escape Markdown syntax and raw HTML. Tables don't guess Unicode
+terminal column widths. Output ends with a newline, and invalid number tokens or
+more than 128 nested containers return an error. Empty tables print `(empty)`.
+
 ## JsonPrettifier
 
 Re-indents JSON with tabs or any number of spaces per level, without parsing or validating it, so any JSON works whatever its shape.
