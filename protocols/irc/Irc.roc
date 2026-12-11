@@ -1,10 +1,11 @@
 ## IRC building blocks: parse and format lines with IRCv3 tags
-## (RFC 1459, RFC 2812), line limits, and MODE changes.
+## (RFC 1459, RFC 2812), line limits, MODE changes, chat history and SASL.
 import History
 import Limits
 import Line
 import Modes
 import Reference
+import Sasl
 
 Irc :: [].{
 
@@ -52,6 +53,21 @@ Irc :: [].{
 	## says whether nothing was cut by `limit`.
 	select_history : List(HistoryEntry), Str, List(Str), U64 -> Try({ entries : List(HistoryEntry), complete : Bool }, HistoryErr)
 	select_history = History.select
+
+	## SASL PLAIN and EXTERNAL payloads, to pass to [authenticate_params].
+	sasl_plain : Str, Str, Str -> List(U8)
+	sasl_plain = Sasl.plain
+	sasl_external : Str -> List(U8)
+	sasl_external = Sasl.external
+
+	## The params of the AUTHENTICATE lines for a payload, 400 characters each.
+	authenticate_params : List(U8) -> List(Str)
+	authenticate_params = Sasl.params
+
+	## Collect the server's AUTHENTICATE params: `More(buffer)` until the
+	## challenge is whole, then `Done(bytes)`, or `Abort` when it's malformed.
+	read_authenticate : Str, Str -> [More(Str), Done(List(U8)), Abort]
+	read_authenticate = Sasl.read
 }
 
 expect Irc.parse("@msgid=abc :nick!u@h privmsg #roc :hi there").map_ok(Irc.format) == Ok("@msgid=abc :nick!u@h PRIVMSG #roc :hi there")
