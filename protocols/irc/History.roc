@@ -2,6 +2,10 @@
 import Reference
 
 History :: [].{
+
+	## A stored message, with its `time` in the IRCv3 server-time format.
+	Entry : Reference.Entry
+
 	Selection : { entries : List(Reference.Entry), complete : Bool }
 	Err : [InvalidLimit, InvalidSelectors, InvalidSelector, UnknownSubcommand, InvalidTimestamp, InvalidMsgId, UnsupportedReference]
 
