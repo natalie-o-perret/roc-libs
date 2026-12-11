@@ -65,7 +65,7 @@ numeric_host = |host| ipv4_number(host).map_ok(U32.to_str).ok_or(host)
 
 ipv4_number : Str -> Try(U32, [NotIpv4])
 ipv4_number = |text| match text.split_on(".").map_try(U8.from_str) {
-	Ok([a, b, c, d]) => Ok([a, b, c, d].fold(0.U32, |acc, part| acc.shl_wrap(8).bitwise_or(part.to_u32())))
+	Ok([first, second, third, fourth]) => Ok([first, second, third, fourth].fold(0.U32, |acc, part| acc.shl_wrap(8).bitwise_or(part.to_u32())))
 	_ => Err(NotIpv4)
 }
 

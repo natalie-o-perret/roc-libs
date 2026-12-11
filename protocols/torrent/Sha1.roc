@@ -31,10 +31,10 @@ pad = |message| {
 }
 
 compress : Words, List(U8) -> Words
-compress = |h, chunk| {
+compress = |digest, chunk| {
 	words = schedule(chunk.chunks_of(4).map(|word| BigEndian.u32_at(word, 0).ok_or(0)))
-	s = words.fold_with_index(h, round)
-	{ a: h.a.plus_wrap(s.a), b: h.b.plus_wrap(s.b), c: h.c.plus_wrap(s.c), d: h.d.plus_wrap(s.d), e: h.e.plus_wrap(s.e) }
+	mixed = words.fold_with_index(digest, round)
+	{ a: digest.a.plus_wrap(mixed.a), b: digest.b.plus_wrap(mixed.b), c: digest.c.plus_wrap(mixed.c), d: digest.d.plus_wrap(mixed.d), e: digest.e.plus_wrap(mixed.e) }
 }
 
 ## Extend the 16 words of a chunk to 80.
@@ -51,16 +51,16 @@ schedule = |words| {
 }
 
 round : Words, U32, U64 -> Words
-round = |s, word, index| {
+round = |state, word, index| {
 	## 4 stages of 20 rounds, each with its own mixing function and constant.
 	(mix, constant) = match index.div_trunc_by(20) {
-		0 => (s.b.bitwise_and(s.c).bitwise_or(s.b.bitwise_not().bitwise_and(s.d)), 0x5A827999)
-		1 => (s.b.bitwise_xor(s.c).bitwise_xor(s.d), 0x6ED9EBA1)
-		2 => (s.b.bitwise_and(s.c).bitwise_or(s.b.bitwise_and(s.d)).bitwise_or(s.c.bitwise_and(s.d)), 0x8F1BBCDC)
-		_ => (s.b.bitwise_xor(s.c).bitwise_xor(s.d), 0xCA62C1D6)
+		0 => (state.b.bitwise_and(state.c).bitwise_or(state.b.bitwise_not().bitwise_and(state.d)), 0x5A827999)
+		1 => (state.b.bitwise_xor(state.c).bitwise_xor(state.d), 0x6ED9EBA1)
+		2 => (state.b.bitwise_and(state.c).bitwise_or(state.b.bitwise_and(state.d)).bitwise_or(state.c.bitwise_and(state.d)), 0x8F1BBCDC)
+		_ => (state.b.bitwise_xor(state.c).bitwise_xor(state.d), 0xCA62C1D6)
 	}
-	next = rotate_left(s.a, 5).plus_wrap(mix).plus_wrap(s.e).plus_wrap(constant).plus_wrap(word)
-	{ a: next, b: s.a, c: rotate_left(s.b, 30), d: s.c, e: s.d }
+	next = rotate_left(state.a, 5).plus_wrap(mix).plus_wrap(state.e).plus_wrap(constant).plus_wrap(word)
+	{ a: next, b: state.a, c: rotate_left(state.b, 30), d: state.c, e: state.d }
 }
 
 rotate_left : U32, U8 -> U32

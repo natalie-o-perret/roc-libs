@@ -54,8 +54,8 @@ line_at = |buffer| match buffer.find_first_index(|byte| byte == '\n') {
 
 split : Str -> Try((U16, U8, Str), [NotAReplyLine])
 split = |line| match Str.to_utf8(line) {
-	[a, b, c, separator, .. as text] if separator == ' ' or separator == '-' => code_of([a, b, c]).map_ok(|code| (code, separator, Str.from_utf8_lossy(text)))
-	[a, b, c] => code_of([a, b, c]).map_ok(|code| (code, ' ', ""))
+	[hundreds, tens, units, separator, .. as text] if separator == ' ' or separator == '-' => code_of([hundreds, tens, units]).map_ok(|code| (code, separator, Str.from_utf8_lossy(text)))
+	[hundreds, tens, units] => code_of([hundreds, tens, units]).map_ok(|code| (code, ' ', ""))
 	_ => Err(NotAReplyLine)
 }
 
