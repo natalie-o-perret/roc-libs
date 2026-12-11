@@ -27,6 +27,7 @@ main! = |_args| {
 			info = Sftp.Attributes.read_packet(decoded.packet)?
 			Sftp.Attributes.packet(info.id, info.attrs)?
 		}
+		_ if (decoded.packet.kind >= 3 and decoded.packet.kind <= 19) or decoded.packet.kind == 200 => Sftp.Request.encode(Sftp.Request.decode(decoded.packet)?)?
 		_ => decoded.packet
 	}
 	Stdout.line!(Encoding.Json.to_str(Sftp.encode(checked)?))

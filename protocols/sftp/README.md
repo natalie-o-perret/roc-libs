@@ -29,6 +29,8 @@ body. Unknown packet types remain available as `{ kind, payload }`.
 Paths, handles and extension data are binary strings, not lossy UTF-8 text.
 Status messages and language tags require valid UTF-8, and unknown status codes
 are preserved. Truncated or trailing status fields are rejected.
+Only the stream decoder's `Incomplete` asks for more bytes. An incomplete typed
+packet is malformed, not a reason to append bytes from the next frame.
 
 ## File attributes
 
@@ -46,6 +48,25 @@ unspecified field. Both timestamps share flag `0x08`, with access time first.
 Times are unsigned seconds since the Unix epoch. Unknown flag bits are rejected.
 Binary extension pairs and the presence of an empty extension list are retained.
 
+## Requests
+
+```roc
+request = { id: 7, body: Open({ path: Str.to_utf8("notes.txt"), flags: 1, attrs: Sftp.Attributes.empty }) }
+packet = Sftp.Request.encode(request)?
+same = Sftp.Request.decode(packet)?
+```
+
+Typed bodies cover open, close, read, write, stat/lstat/fstat, setstat/fsetstat,
+opendir/readdir, mkdir/rmdir, remove, realpath, rename, readlink and vendor
+extensions. Paths, handles and extension payloads stay binary.
+OPEN flags use the v3 bitmask. Unknown bits fail, and truncate/exclusive modes
+require the create flag. Handles are capped at 256 bytes. READ sizes cannot
+exceed `16 MiB - 9`, the largest DATA reply this codec can frame.
+
+The caller owns request-id uniqueness, pending requests, access controls and
+handle lifetime. Replies may arrive out of order. Symbolic-link creation is not
+yet typed. Unknown wire packets remain available through `Sftp.decode`.
+
 ## Interoperability test
 
 ```sh
@@ -54,4 +75,5 @@ python3 protocols/sftp/tests/interop.py /path/to/sftp-server
 
 Run from the repository root with Roc and an OpenSSH `sftp-server` installed.
 It exchanges packets with a local subprocess over pipes, without a network
-connection. CI runs the same test against Ubuntu's OpenSSH subsystem.
+connection. File operations stay inside a disposable temporary directory.
+CI runs the same test against Ubuntu's OpenSSH subsystem.

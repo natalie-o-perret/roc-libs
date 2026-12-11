@@ -4,6 +4,7 @@ import Version
 import Status
 import Pairs
 import Attributes
+import Request
 
 Sftp :: [].{
 	Packet : Wire.Packet
@@ -11,6 +12,7 @@ Sftp :: [].{
 	VersionInfo : Version.Info
 	StatusInfo : Status.Info
 	Attributes : Attributes
+	Request : Request
 
 	## One packet and the unconsumed bytes, or `Incomplete` to read more.
 	decode : List(U8) -> Try({ packet : Packet, rest : List(U8) }, [Incomplete, InvalidLength(U32)])
