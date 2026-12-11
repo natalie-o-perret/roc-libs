@@ -24,3 +24,19 @@ Irc.format({ tags: Dict.empty(), prefix: NoPrefix, command: "PRIVMSG", params: [
 Commands are uppercased on parse, tag values are unescaped, and a trailing CR/LF is ignored.
 `format` writes server tags before client-only `+` tags, and adds the `:` to the last param only when it needs one.
 `Irc.input_too_long` checks a received line against the 4094-byte tag and 510-byte message limits.
+
+### Modes
+
+```roc
+Irc.parse_modes("+o-v+b", ["nick", "other", "*!*@*"])
+# [
+#   { sign: Add, mode: 'o', arg: Arg("nick") },
+#   { sign: Remove, mode: 'v', arg: Arg("other") },
+#   { sign: Add, mode: 'b', arg: Arg("*!*@*") },
+# ]
+
+Irc.format_modes(changes)
+# { modes: "+o-v+b", args: ["nick", "other", "*!*@*"] }
+```
+
+Modes that take an arg (`o h v b e I q a k`, and `l` when added) consume the next one, and a missing arg becomes `NoArg`.
