@@ -1,49 +1,74 @@
 ## Base64 (RFC 4648), the standard alphabet with `=` padding.
 Base64 :: [].{
 
+	## One pass over the bytes: every 3 bytes, the 24 bits become 4 characters.
 	encode : List(U8) -> Str
-	encode = |bytes| Str.from_utf8_lossy(bytes.chunks_of(3).join_map(encode_chunk))
+	encode = |bytes| {
+		start = { group: 0, count: 0, out: List.reserve([], (bytes.len() + 2) // 3 * 4) }
+		final = bytes.fold(
+			start,
+			|state, byte| {
+				group = state.group.shl_wrap(8).bitwise_or(byte.to_u32())
+				match state.count {
+					2 => { group: 0, count: 0, out: push_symbols(state.out, group, 4) }
+					_ => { group, count: state.count + 1, out: state.out }
+				}
+			},
+		)
+		Str.from_utf8_lossy(
+			match final.count {
+				1 => push_symbols(final.out, final.group.shl_wrap(16), 2).concat(['=', '='])
+				2 => push_symbols(final.out, final.group.shl_wrap(8), 3).append('=')
+				_ => final.out
+			},
+		)
+	}
 
 	## Strict: the length must be a multiple of 4, `=` only at the very end.
 	## `InvalidBase64(offset)` points at the 1st 4-character group that's wrong.
 	decode : Str -> Try(List(U8), [InvalidBase64(U64)])
 	decode = |text| {
-		quads = Str.to_utf8(text).chunks_of(4)
-		last = quads.len().minus_saturated(1)
-		quads.map_with_index(|quad, index| decode_quad(quad, index == last).map_err(|_| InvalidBase64(index * 4))).map_try(|decoded| decoded).map_ok(List.join)
+		bytes = Str.to_utf8(text)
+		padding = match (bytes.len() % 4, bytes.take_last(2)) {
+			(0, ['=', '=']) => Ok(2)
+			(0, [_, '=']) => Ok(1)
+			(0, _) => Ok(0)
+			_ => Err(InvalidBase64(bytes.len() // 4 * 4))
+		}?
+		start = { group: 0, count: 0, position: 0, out: List.reserve([], bytes.len() // 4 * 3) }
+		final = bytes.drop_last(padding).fold_try(start, decode_step)?
+		Ok(
+			match padding {
+				2 => push_bytes(final.out, final.group.shr_zf_wrap(4), 1)
+				1 => push_bytes(final.out, final.group.shr_zf_wrap(2), 2)
+				_ => final.out
+			},
+		)
+	}
+}
+
+## Every 4 characters, the 24 bits become 3 bytes.
+decode_step : { group : U32, count : U8, position : U64, out : List(U8) }, U8 -> Try({ group : U32, count : U8, position : U64, out : List(U8) }, [InvalidBase64(U64)])
+decode_step = |state, char| {
+	value = value_of(char).map_err(|_| InvalidBase64(state.position // 4 * 4))?
+	group = state.group.shl_wrap(6).bitwise_or(value)
+	position = state.position + 1
+	match state.count {
+		3 => Ok({ group: 0, count: 0, position, out: push_bytes(state.out, group, 3) })
+		_ => Ok({ group, count: state.count + 1, position, out: state.out })
 	}
 }
 
 alphabet : List(U8)
 alphabet = Str.to_utf8("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
 
-symbol : U32, U8 -> U8
-symbol = |group, shift| alphabet.get(group.shr_zf_wrap(shift).bitwise_and(63).to_u64()).ok_or('=')
+## The top `count` characters of a 24-bit group.
+push_symbols : List(U8), U32, U64 -> List(U8)
+push_symbols = |out, group, count| [18, 12, 6, 0].take_first(count).fold(out, |acc, shift| acc.append(alphabet.get(group.shr_zf_wrap(shift).bitwise_and(63).to_u64()).ok_or('=')))
 
-encode_chunk : List(U8) -> List(U8)
-encode_chunk = |chunk| {
-	group = chunk.fold(0.U32, |acc, byte| acc.shl_wrap(8).bitwise_or(byte.to_u32())).shl_wrap((3 - chunk.len().to_u8_wrap()) * 8)
-	match chunk.len() {
-		3 => [symbol(group, 18), symbol(group, 12), symbol(group, 6), symbol(group, 0)]
-		2 => [symbol(group, 18), symbol(group, 12), symbol(group, 6), '=']
-		_ => [symbol(group, 18), symbol(group, 12), '=', '=']
-	}
-}
-
-## One group of 4 characters into 1 to 3 bytes. Padding only fits the last one.
-decode_quad : List(U8), Bool -> Try(List(U8), [Invalid])
-decode_quad = |quad, last| match (quad, last) {
-	([first, second, '=', '='], True) => bytes_of([first, second, 'A', 'A'], 1)
-	([first, second, third, '='], True) => bytes_of([first, second, third, 'A'], 2)
-	([_, _, _, _], _) => bytes_of(quad, 3)
-	_ => Err(Invalid)
-}
-
-bytes_of : List(U8), U64 -> Try(List(U8), [Invalid])
-bytes_of = |quad, count| {
-	group = quad.map_try(value_of)?.fold(0.U32, |acc, value| acc.shl_wrap(6).bitwise_or(value))
-	Ok([16, 8, 0].map(|shift| group.shr_zf_wrap(shift).to_u8_wrap()).take_first(count))
-}
+## The low `count` bytes of a group, high byte first.
+push_bytes : List(U8), U32, U64 -> List(U8)
+push_bytes = |out, group, count| [16, 8, 0].drop_first(3 - count).fold(out, |acc, shift| acc.append(group.shr_zf_wrap(shift).to_u8_wrap()))
 
 value_of : U8 -> Try(U32, [Invalid])
 value_of = |char| match char {
