@@ -37,3 +37,18 @@ Torrent.trackers(meta)          # announce first, then announce-list, trimmed an
 
 Errors say what's wrong, like `Missing("pieces")` or `PieceCount({ got: 1, want: 2 })`.
 The info hash is a SHA-1, done in pure Roc since the builtin `Crypto` has no SHA-1. It's only there for BitTorrent ids, not for anything security-related.
+
+### Bitfield
+
+Which pieces a peer has, as in the `bitfield` message: bit `i`, high bit first.
+
+```roc
+field = Torrent.bitfield(10).set(3).set(9)
+field.contains(3)  # True
+field.count()      # 2
+field.bytes        # [0x10, 0x40], ready for the wire
+
+Torrent.read_bitfield(payload, piece_count) # Err(WrongLength(...)) or Err(SpareBitsSet) when it doesn't fit
+```
+
+`set` returns a new bitfield, and an out-of-range index leaves it unchanged.
