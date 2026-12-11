@@ -20,3 +20,15 @@ jobs:
     uses: natalie-o-perret/.github/.github/workflows/reusable-build-test-roc.yml@main
     with:
       working-directory: ${{ matrix.package }}
+
+  file-length:
+    name: .roc files of 100 lines max
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check line counts
+        run: |
+          long=$(find . -name '*.roc' -exec awk 'END { if (NR > 100) print FILENAME ": " NR " lines" }' {} \;)
+          if [ -n "$long" ]; then echo "$long"; exit 1; fi
