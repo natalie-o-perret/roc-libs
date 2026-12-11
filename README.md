@@ -23,7 +23,7 @@ app [main!] {
 	data: "../roc-libs/data/main.roc",
 }
 
-import data.JsonPretty
+import data.JsonPrettifier
 ```
 
 ## Development
