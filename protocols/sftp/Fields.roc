@@ -3,6 +3,9 @@ Fields :: [].{
 	max_packet_size : U64
 	max_packet_size = 16_777_216
 
+	check_handle : List(U8) -> Try({}, [HandleTooLong(U64)])
+	check_handle = |value| if (value.len() > 256) Err(HandleTooLong(value.len())) else Ok({})
+
 	u32 : List(U8) -> Try((U32, List(U8)), [Incomplete])
 	u32 = |bytes| word(bytes, 4).map_ok(|(value, rest)| (value.to_u32_wrap(), rest))
 
@@ -59,3 +62,5 @@ expect Fields.string([0, 0, 0, 0, 9]) == Ok(([], [9]))
 expect Fields.string([0xFF, 0xFF, 0xFF, 0xFF]) == Err(Incomplete)
 expect Fields.append_string([9], [0, 0xFF]) == Ok([9, 0, 0, 0, 2, 0, 0xFF])
 expect Fields.append_bytes([1], [2, 3]) == Ok([1, 2, 3])
+expect Fields.check_handle(List.repeat(0, 256)) == Ok({})
+expect Fields.check_handle(List.repeat(0, 257)) == Err(HandleTooLong(257))

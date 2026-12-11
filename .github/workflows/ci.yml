@@ -65,4 +65,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends openssh-sftp-server
       - name: Check protocol bytes over pipes
-        run: python3 protocols/sftp/tests/interop.py /usr/lib/openssh/sftp-server
+        run: |
+          roc test protocols/sftp/tests/interop.roc
+          roc protocols/sftp/tests/interop.roc -- /usr/lib/openssh/sftp-server

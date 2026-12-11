@@ -67,13 +67,38 @@ The caller owns request-id uniqueness, pending requests, access controls and
 handle lifetime. Replies may arrive out of order. Symbolic-link creation is not
 yet typed. Unknown wire packets remain available through `Sftp.decode`.
 
+## Responses
+
+```roc
+reply = Sftp.Response.decode(packet)?
+match reply.body {
+    Handle(handle) => # opaque file/directory handle
+    Data(bytes) => # a binary READ result
+    Names(entries) => # filename, longname and attrs for each entry
+    Attrs(attrs) => # STAT / LSTAT / FSTAT result
+    Status(status) => # code 0 is success, code 1 is EOF
+    ExtendedReply(bytes) => # vendor-specific payload
+}
+```
+
+`Sftp.Response.encode` writes the same typed replies. NAME replies retain their
+entry count, binary filenames and longnames, and each entry's attributes.
+Declared counts are checked against the available bytes, and trailing data fails.
+The caller matches `reply.id` against pending requests, bounds DATA to the
+requested read length, and continues READDIR until an EOF status is received.
+
 ## Interoperability test
 
 ```sh
-python3 protocols/sftp/tests/interop.py /path/to/sftp-server
+roc test protocols/sftp/tests/interop.roc
+roc protocols/sftp/tests/interop.roc -- /path/to/sftp-server
 ```
 
 Run from the repository root with Roc and an OpenSSH `sftp-server` installed.
 It exchanges packets with a local subprocess over pipes, without a network
 connection. File operations stay inside a disposable temporary directory.
 CI runs the same test against Ubuntu's OpenSSH subsystem.
+The harness is Roc too, with independent byte fixtures for 100 binary frames
+and all 32 attribute flag combinations. Child I/O has 10-second timeouts and
+a 30-second process deadline. The child and temporary directory are cleaned up
+on both success and failure. OpenSSH is the only external test peer.
