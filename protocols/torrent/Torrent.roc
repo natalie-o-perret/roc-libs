@@ -1,4 +1,5 @@
-## BitTorrent v1 (BEP 3): bencode, .torrent metainfo and the peer wire protocol.
+## BitTorrent v1 (BEP 3): bencode, .torrent metainfo, trackers and the peer wire.
+import Announce
 import Bitfield
 import Handshake
 import Wire
@@ -8,6 +9,7 @@ import Encode
 import TorrentFile
 import MetaTypes
 import Sha1
+import TrackerReply
 
 Torrent :: [].{
 
@@ -78,6 +80,16 @@ Torrent :: [].{
 	## The 1st message in a buffer and the bytes after it, or `Incomplete`.
 	decode_message : List(U8) -> Try({ message : PeerMessage, rest : List(U8) }, Wire.DecodeErr)
 	decode_message = Wire.decode
+
+	## `info_hash`, `peer_id`, `port` and `left`, then optional counts, `event`, `numwant`.
+	AnnounceRequest : Announce.Request
+	announce_url : Str, AnnounceRequest -> Str
+	announce_url = Announce.url
+
+	## `interval`, `peers` as `{ host, port }`... or `Err(Failure(reason))`.
+	AnnounceReply : TrackerReply.Reply
+	read_announce : List(U8) -> Try(AnnounceReply, TrackerReply.Err)
+	read_announce = TrackerReply.read
 }
 
 expect Torrent.decode(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee")).map_ok(Torrent.encode) == Ok(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee"))
