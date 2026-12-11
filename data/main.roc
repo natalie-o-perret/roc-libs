@@ -1,1 +1,1 @@
-package [Base64, Data, JsonCodec, JsonPrettifier, JsonValidator, Pretty, TomlCodec] {}
+package [Base64, Data, JsonCodec, JsonPrettifier, JsonValidator, Pretty, TomlCodec, XmlCodec] {}
