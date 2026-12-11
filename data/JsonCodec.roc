@@ -4,11 +4,17 @@ import JsonDecode
 import JsonEncode
 import JsonCompact
 import JsonPrettifier
+import JsonValidator
 
 JsonCodec :: [].{
 
 	## Decimal numbers retain their token, not a rounded floating-point value.
 	Value : DataValue
+	Version : JsonValidator.Version
+
+	## RFC 4627 requires an object/array root. RFC 7159/8259 allow any value.
+	validate : Str, Version -> Try({}, [InvalidJson(U64), InvalidUtf8(U64)])
+	validate = |text, version| JsonValidator.check_version(Str.to_utf8(text), version)
 
 	## Exactly one JSON value, with at most 128 nested containers.
 	## Object keys are decoded strings, duplicate keys keep the last value.
@@ -60,3 +66,11 @@ expect JsonCodec.encode(List.repeat(0, 128).fold(Null, |value, _| Array([value])
 expect JsonCodec.encode(Object(Dict.from_list([("x", Number("NaN"))]))) == Err(InvalidNumber("NaN"))
 expect JsonCodec.compact(" [ \"\\\\\", \"\\\"\", \"a b\" ] ") == Ok("[\"\\\\\",\"\\\"\",\"a b\"]")
 expect JsonCodec.format("null true") == Err(InvalidJson(5))
+expect [Rfc4627, Rfc7159, Rfc8259].all(|version| JsonCodec.validate("{\"a\":[1,true]}", version) == Ok({}))
+expect JsonCodec.validate(" true", Rfc4627) == Err(InvalidJson(1))
+expect [Rfc7159, Rfc8259].all(|version| JsonCodec.validate("true", version) == Ok({}))
+expect [Rfc4627, Rfc7159, Rfc8259].all(|version| JsonCodec.validate("[1,]", version) == Err(InvalidJson(3)))
+expect JsonCodec.validate("\"\\ud800\"", Rfc8259) == Ok({})
+expect JsonCodec.validate(Str.repeat("[", 129).concat("0").concat(Str.repeat("]", 129)), Rfc8259) == Ok({})
+expect JsonValidator.check_version(['"', 0xFF, '"'], Rfc8259) == Err(InvalidUtf8(1))
+expect JsonValidator.check_version(['"', 0xC0, 0xAF, '"'], Rfc7159) == Err(InvalidUtf8(1))

@@ -28,6 +28,16 @@ Decoding and encoding support up to 128 nested containers.
 and unpaired surrogates are rejected, following Roc's string codec.
 Unicode decoding errors point to the string's opening quote.
 
+`JsonCodec.validate(text, Rfc8259)` validates syntax independently of decoding.
+Choose `Rfc4627`, `Rfc7159` or `Rfc8259` explicitly. RFC 4627 requires an object
+or array root, while the later RFCs allow any value. All inputs to these APIs
+are UTF-8. `JsonValidator.check_version(bytes, version)` also rejects malformed
+UTF-8 with `InvalidUtf8(offset)`, unlike the older grammar-only `check` helper.
+This is not JSON Schema validation, and JSON5 is a separate format, not a version.
+The validator retains its 10000-container bound, independently of the tree
+decoder's 128-container bound. Escaped unpaired surrogates fit JSON's ABNF and
+can pass syntax validation even though the decoded Unicode tree rejects them.
+
 ## TomlCodec
 
 Pure configuration-oriented TOML decoding, encoding and formatting, using the
