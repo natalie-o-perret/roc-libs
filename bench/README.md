@@ -22,7 +22,7 @@ Roc 0.1.0, `--opt=speed`, Intel Core Ultra 7 268V, median of 5 runs.
 | `Base64.encode` | 8 MB | 9.6 ms | 831 MB/s |
 | `Base64.decode` | 8 MB | 17 ms | 471 MB/s |
 | `Torrent.decode` | 8.8 MB of bencode | 106 ms | 82 MB/s |
-| `Torrent.encode` | 8.8 MB of bencode | 89 ms | 98 MB/s |
+| `Torrent.encode` | 8.8 MB of bencode | 60 ms | 146 MB/s |
 | `Piece` store + `verify` | 4 MiB piece, SHA-1 | 19 ms | 224 MB/s |
 | `Torrent.decode_message` | 1000 `Piece` messages of 16 KiB | 17 µs | |
 | `Irc.parse` | 100k tagged PRIVMSG lines | 59 ms | 190 MB/s |
