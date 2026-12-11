@@ -1,4 +1,6 @@
-## Bencode decoding and encoding, the format of .torrent files and tracker responses (BEP 3).
+## BitTorrent v1 (BEP 3): bencode, and the metainfo of .torrent files.
+import Sha1
+
 Torrent :: [].{
 
 	## A decoded value. Byte strings stay bytes, since torrents carry binary
@@ -37,10 +39,181 @@ Torrent :: [].{
 			['d'].concat(sorted.join_map(|(key, item)| encode(ByteString(key)).concat(encode(item)))).append('e')
 		}
 	}
+
+	## One file of a multi-file torrent. `path` is relative to the torrent's name.
+	FileEntry : { path : List(Str), length : I64 }
+
+	## The `info` dict. A torrent holds either one file of `Single(length)`
+	## bytes, or several files under a directory called `name`.
+	Info : { name : Str, piece_length : I64, pieces : List(List(U8)), files : [Single(I64), Multi(List(FileEntry))] }
+
+	## A decoded .torrent file. Optional text fields are `""` when absent,
+	## and `creation_date` is `0`. `info_hash` is the 20-byte SHA-1 of the
+	## bencoded `info` dict, which identifies the torrent.
+	MetaInfo : { announce : Str, announce_list : List(List(Str)), comment : Str, created_by : Str, creation_date : I64, info : Info, info_hash : List(U8) }
+
+	MetaInfoErr : [TooLarge, Bencode(DecodeErr), Missing(Str), WrongType(Str), NotUtf8(Str), LengthOrFiles, EmptyFiles, EmptyPath, BadLength, BadPieceLength, PiecesNotMultipleOf20, PieceCount({ got : U64, want : U64 })]
+
+	## Decode and validate a .torrent file, up to 64 MiB.
+	read_metainfo : List(U8) -> Try(MetaInfo, MetaInfoErr)
+	read_metainfo = |bytes| {
+		top_value = (if (bytes.len() > max_metainfo_size) Err(TooLarge) else decode(bytes).map_err(|err| Bencode(err)))?
+		top = as_dict(top_value, "torrent")?
+		info_value = top.get(key_of("info")).map_err(|_| Missing("info"))?
+		info = parse_info(as_dict(info_value, "info")?)?
+		Ok({
+			announce: optional_str(top, "announce"),
+			announce_list: announce_list(top),
+			comment: optional_str(top, "comment"),
+			created_by: optional_str(top, "created by"),
+			creation_date: match top.get(key_of("creation date")) {
+				Ok(Integer(date)) => date
+				_ => 0
+			},
+			info,
+			info_hash: Sha1.hash(encode(info_value)),
+		})
+	}
+
+	## Every tracker url, `announce` first, trimmed and without duplicates.
+	trackers : MetaInfo -> List(Str)
+	trackers = |meta|
+		[meta.announce]
+			.concat(meta.announce_list.join())
+			.map(|url| url.trim())
+			.keep_if(|url| url != "")
+			.fold([], |unique, url| if (unique.contains(url)) unique else unique.append(url))
+
+	## The size of all the files together.
+	total_length : Info -> I64
+	total_length = |info| match info.files {
+		Single(length) => length
+		Multi(entries) => entries.map(|entry| entry.length).sum()
+	}
+
+	## The info hash as 40 lowercase hex characters, as magnet links use it.
+	info_hash_hex : MetaInfo -> Str
+	info_hash_hex = |meta| Sha1.to_hex(meta.info_hash)
 }
 
 max_depth : U64
 max_depth = 64
+
+max_metainfo_size : U64
+max_metainfo_size = 64 * 1024 * 1024
+
+Dictionary : Dict(List(U8), Torrent.Value)
+
+key_of : Str -> List(U8)
+key_of = |name| Str.to_utf8(name)
+
+as_dict : Torrent.Value, Str -> Try(Dictionary, Torrent.MetaInfoErr)
+as_dict = |value, name| match value {
+	Dictionary(entries) => Ok(entries)
+	_ => Err(WrongType(name))
+}
+
+field : Dictionary, Str -> Try(Torrent.Value, Torrent.MetaInfoErr)
+field = |dict, name| dict.get(key_of(name)).map_err(|_| Missing(name))
+
+int_field : Dictionary, Str -> Try(I64, Torrent.MetaInfoErr)
+int_field = |dict, name| match field(dict, name)? {
+	Integer(number) => Ok(number)
+	_ => Err(WrongType(name))
+}
+
+bytes_field : Dictionary, Str -> Try(List(U8), Torrent.MetaInfoErr)
+bytes_field = |dict, name| match field(dict, name)? {
+	ByteString(bytes) => Ok(bytes)
+	_ => Err(WrongType(name))
+}
+
+utf8 : List(U8), Str -> Try(Str, Torrent.MetaInfoErr)
+utf8 = |bytes, name| Str.from_utf8(bytes).map_err(|_| NotUtf8(name))
+
+## Go ignores optional fields of the wrong type, so this does too.
+optional_str : Dictionary, Str -> Str
+optional_str = |dict, name| match dict.get(key_of(name)) {
+	Ok(ByteString(bytes)) => Str.from_utf8(bytes).ok_or("")
+	_ => ""
+}
+
+## Tiers of tracker urls. Entries that aren't lists of strings are skipped.
+announce_list : Dictionary -> List(List(Str))
+announce_list = |top| match top.get(key_of("announce-list")) {
+	Ok(List(tiers)) =>
+		tiers.join_map(
+			|tier| match tier {
+				List(urls) => [
+					urls.join_map(
+						|url| match url {
+							ByteString(bytes) => Str.from_utf8(bytes).map_ok(|value| [value]).ok_or([])
+							_ => []
+						},
+					),
+				]
+				_ => []
+			},
+		)
+	_ => []
+}
+
+parse_info : Dictionary -> Try(Torrent.Info, Torrent.MetaInfoErr)
+parse_info = |dict| {
+	name = utf8(bytes_field(dict, "name")?, "name")?
+	piece_length = int_field(dict, "piece length")?
+	pieces_bytes = bytes_field(dict, "pieces")?
+	pieces = (if (pieces_bytes.len().rem_by(20) == 0) Ok(pieces_bytes.chunks_of(20)) else Err(PiecesNotMultipleOf20))?
+	files = (
+		match (dict.get(key_of("length")), dict.get(key_of("files"))) {
+			(Ok(Integer(length)), Err(_)) => Ok(Single(length))
+			(Ok(_), Err(_)) => Err(WrongType("length"))
+			(Err(_), Ok(List([]))) => Err(EmptyFiles)
+			(Err(_), Ok(List(entries))) => entries.map_try(parse_file).map_ok(|parsed| Multi(parsed))
+			(Err(_), Ok(_)) => Err(WrongType("files"))
+			_ => Err(LengthOrFiles)
+		}
+	)?
+	if (name == "") Err(Missing("name")) else validate({ name, piece_length, pieces, files })
+}
+
+parse_file : Torrent.Value -> Try(Torrent.FileEntry, Torrent.MetaInfoErr)
+parse_file = |value| {
+	dict = as_dict(value, "file")?
+	length = int_field(dict, "length")?
+	parts = match field(dict, "path")? {
+		List(items) => Ok(items)
+		_ => Err(WrongType("path"))
+	}?
+	path = parts.map_try(
+		|part| match part {
+			ByteString([]) => Err(EmptyPath)
+			ByteString(bytes) => utf8(bytes, "path")
+			_ => Err(WrongType("path"))
+		},
+	)?
+	if (path.is_empty()) Err(EmptyPath) else Ok({ path, length })
+}
+
+## The checks Go's Info.Validate does: sane lengths, and one piece hash per
+## `piece_length` bytes.
+validate : Torrent.Info -> Try(Torrent.Info, Torrent.MetaInfoErr)
+validate = |info| {
+	positive = (if (info.piece_length <= 0) Err(BadPieceLength) else Ok(info.piece_length))?
+	total = (
+		match info.files {
+			Single(length) => if (length < 0) Err(BadLength) else Ok(length)
+			Multi(entries) =>
+				entries.fold_try(
+					0,
+					|sum, entry| if (entry.length < 0 or entry.length > I64.highest - sum) Err(BadLength) else Ok(sum + entry.length),
+				)
+		}
+	)?
+	want = if (total > 0) ((total - 1).div_trunc_by(positive) + 1).to_u64_wrap() else 0
+	got = info.pieces.len()
+	if (got == want) Ok(info) else Err(PieceCount({ got, want }))
+}
 
 ## Parse the value starting at `pos`, returning it and the offset right after it.
 parse : List(U8), U64, U64 -> Try((Torrent.Value, U64), Torrent.DecodeErr)
@@ -183,3 +356,50 @@ expect decode_str(Str.repeat("l", 66).concat(Str.repeat("e", 66))) == Err(TooDee
 expect Torrent.decode([0x33, 0x3A, 0x00, 0xFF, 0x10]) == Ok(ByteString([0x00, 0xFF, 0x10]))
 expect Torrent.encode(Dictionary(Dict.from_list([(Str.to_utf8("zz"), Integer(1)), (Str.to_utf8("aa"), List([bytes_of("x")]))]))) == Str.to_utf8("d2:aal1:xe2:zzi1ee")
 expect decode_str("d4:infod6:lengthi3e4:name1:aee").map_ok(Torrent.encode) == Ok(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee"))
+
+dict_of : List((Str, Torrent.Value)) -> Torrent.Value
+dict_of = |pairs| Dictionary(Dict.from_list(pairs.map(|(name, value)| (Str.to_utf8(name), value))))
+
+zero_hashes : U64 -> Torrent.Value
+zero_hashes = |count| ByteString(List.repeat(0, 20 * count))
+
+single_info : Torrent.Value
+single_info = dict_of([("name", bytes_of("test.iso")), ("piece length", Integer(524288)), ("pieces", zero_hashes(2)), ("length", Integer(1048576))])
+
+torrent_of : List((Str, Torrent.Value)) -> List(U8)
+torrent_of = |pairs| Torrent.encode(dict_of(pairs))
+
+read_info : List((Str, Torrent.Value)) -> Try(Torrent.MetaInfo, Torrent.MetaInfoErr)
+read_info = |info_pairs| Torrent.read_metainfo(torrent_of([("info", dict_of(info_pairs))]))
+
+expect {
+	meta = Torrent.read_metainfo(torrent_of([("announce", bytes_of("http://tracker.example.com/announce")), ("info", single_info)]))
+	meta.map_ok(|m| (m.info.name, m.info.piece_length, m.info.files, m.info.pieces.len(), Torrent.total_length(m.info), m.announce))
+		== Ok(("test.iso", 524288, Single(1048576), 2, 1048576, "http://tracker.example.com/announce"))
+}
+expect Torrent.read_metainfo(torrent_of([("info", single_info)])).map_ok(Torrent.info_hash_hex) == Ok("75123cbc1a8bbcb211ccc98245ccb0101f973864")
+expect {
+	files = List([dict_of([("length", Integer(131072)), ("path", List([bytes_of("track01.flac")]))]), dict_of([("length", Integer(131072)), ("path", List([bytes_of("cd2"), bytes_of("track02.flac")]))])])
+	read_info([("name", bytes_of("album")), ("piece length", Integer(262144)), ("pieces", zero_hashes(1)), ("files", files)]).map_ok(|m| (m.info.files, Torrent.total_length(m.info)))
+		== Ok((Multi([{ path: ["track01.flac"], length: 131072 }, { path: ["cd2", "track02.flac"], length: 131072 }]), 262144))
+}
+expect {
+	tiers = List([List([bytes_of("http://primary.example.com/announce"), bytes_of("http://backup1.example.com/announce")]), List([bytes_of(" http://backup2.example.com/announce "), bytes_of("  ")])])
+	meta = Torrent.read_metainfo(torrent_of([("announce", bytes_of("http://primary.example.com/announce")), ("announce-list", tiers), ("info", single_info)]))
+	meta.map_ok(Torrent.trackers) == Ok(["http://primary.example.com/announce", "http://backup1.example.com/announce", "http://backup2.example.com/announce"])
+}
+expect Torrent.read_metainfo(torrent_of([("announce", bytes_of("x"))])) == Err(Missing("info"))
+expect Torrent.read_metainfo(Str.to_utf8("li1ee")) == Err(WrongType("torrent"))
+expect Torrent.read_metainfo(Str.to_utf8("d4:info")) == Err(Bencode(UnexpectedEnd))
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("length", Integer(1))]) == Err(Missing("pieces"))
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("length", Integer(1)), ("pieces", ByteString(List.repeat(0, 21)))]) == Err(PiecesNotMultipleOf20)
+expect read_info([("name", bytes_of("")), ("piece length", Integer(1)), ("length", Integer(1)), ("pieces", zero_hashes(1))]) == Err(Missing("name"))
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("pieces", zero_hashes(1))]) == Err(LengthOrFiles)
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("pieces", zero_hashes(1)), ("length", Integer(1)), ("files", List([]))]) == Err(LengthOrFiles)
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("pieces", zero_hashes(1)), ("files", List([]))]) == Err(EmptyFiles)
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("pieces", zero_hashes(1)), ("files", List([dict_of([("length", Integer(1)), ("path", List([bytes_of("")]))])]))]) == Err(EmptyPath)
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("pieces", zero_hashes(1)), ("files", List([dict_of([("length", Integer(1)), ("path", List([]))])]))]) == Err(EmptyPath)
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(0)), ("pieces", zero_hashes(1)), ("length", Integer(1))]) == Err(BadPieceLength)
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("pieces", zero_hashes(0)), ("length", Integer(-1))]) == Err(BadLength)
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(1)), ("pieces", zero_hashes(1)), ("length", Integer(2))]) == Err(PieceCount({ got: 1, want: 2 }))
+expect read_info([("name", bytes_of("a")), ("piece length", Integer(10)), ("pieces", zero_hashes(0)), ("length", Integer(0))]).is_ok()
