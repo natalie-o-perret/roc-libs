@@ -9,6 +9,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 | Directory | Modules | Scope |
 | --- | --- | --- |
 | [`data`](data) | `JsonPretty` | Structured-data formatting |
+| [`protocols/irc`](protocols/irc) | `Irc` | IRC building blocks |
 | [`protocols/torrent`](protocols/torrent) | `Bencode` | BitTorrent building blocks |
 
 The repository is private, so Roc can't download its release bundles by URL.
