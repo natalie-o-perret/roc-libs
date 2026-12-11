@@ -60,3 +60,36 @@ expect [V1_0, V1_1].all(|version| TomlCodec.validate("x='''unfinished support'''
 expect TomlCodec.validate("x=9223372036854775808", V1_0) == Err(UnsupportedToml(2))
 expect TomlCodec.validate("x=".concat(Str.repeat("[", 129)).concat("0").concat(Str.repeat("]", 129)), V1_1) == Err(TooDeep)
 expect TomlCodec.format_version("x={\na=\"\\xE9\",\n}", V1_1) == Ok("\"x\" = {\"a\" = \"é\"}\n")
+expect TomlCodec.decode("x={a.b=1,a.c=true}") == Ok(Object(Dict.from_list([("x", Object(Dict.from_list([("a", Object(Dict.from_list([("b", Number("1")), ("c", Boolean(True))])))])))])))
+expect TomlCodec.decode("x={ a . 'b.c' = 1, a . d = 2 }") == TomlCodec.decode("x.a.'b.c'=1\nx.a.d=2")
+expect TomlCodec.decode("x={ ''.\"\\u00e9\"='ok', ''.z=2 }") == TomlCodec.decode("x.''.'é'='ok'\nx.''.z=2")
+expect TomlCodec.decode("x={a.b.c=1,z=0,a.d=2,a.b.e=3}") == TomlCodec.decode("x.a.b.c=1\nx.z=0\nx.a.d=2\nx.a.b.e=3")
+expect TomlCodec.decode("x={a.b={c=1},a.d=2}") == TomlCodec.decode("x.a.b={c=1}\nx.a.d=2")
+expect TomlCodec.decode("x=[{a.b=1},{a.b=2}]") == TomlCodec.decode("x=[{a={b=1}},{a={b=2}}]")
+expect TomlCodec.decode("x={a.b=1,'a.b'=2}") == TomlCodec.decode("x.a.b=1\nx.'a.b'=2")
+expect [V1_0, V1_1].all(|version| TomlCodec.validate("x={a.b=1,a.c=2}", version) == Ok({}))
+expect [V1_0, V1_1].all(
+	|version| ["x={a.b=1}\nx.a.c=2", "x={a.b=1}\n[x.a]", "x={a.b=1}\nx={a.c=2}"].all(
+		|text| match TomlCodec.validate(text, version) {
+			Err(InvalidToml(_)) => True
+			_ => False
+		},
+	),
+)
+expect TomlCodec.validate("x={a.b=1,}", V1_0) == Err(InvalidToml(9))
+expect TomlCodec.validate("x={a.b=1,}", V1_1) == Ok({})
+expect TomlCodec.validate("x={\r\na.b=1, # comment\r\na.c=2,\r\n}", V1_0) == Err(InvalidToml(3))
+expect TomlCodec.decode_version("x={\r\na.b=1, # comment\r\na.c=2,\r\n}", V1_1) == TomlCodec.decode("x.a.b=1\nx.a.c=2")
+expect TomlCodec.validate("x={a.b=nan}", V1_0) == Err(UnsupportedToml(7))
+expect TomlCodec.format("x={a.c=true,a.b=1}") == Ok("\"x\" = {\"a\" = {\"b\" = 1, \"c\" = true}}\n")
+expect {
+	text = "x={".concat(Str.join_with(List.repeat("a", 127), ".")).concat("=1}")
+	match TomlCodec.decode(text) {
+		Ok(value) => TomlCodec.encode(value).map_ok(TomlCodec.decode) == Ok(Ok(value))
+		Err(_) => False
+	}
+}
+expect TomlCodec.validate("x={".concat(Str.join_with(List.repeat("a", 128), ".")).concat("=1}"), V1_0) == Err(TooDeep)
+expect TomlCodec.validate("x={".concat(Str.join_with(List.repeat("a", 127), ".")).concat("=[]}"), V1_1) == Err(TooDeep)
+expect TomlCodec.validate("x=[{".concat(Str.join_with(List.repeat("a", 127), ".")).concat("=1}]"), V1_0) == Err(TooDeep)
+expect TomlCodec.validate("[section]\nx={".concat(Str.join_with(List.repeat("a", 127), ".")).concat("=1}"), V1_1) == Err(TooDeep)

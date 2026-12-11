@@ -77,7 +77,7 @@ TomlCodec.decode_version("x=\"\\xE9\"", V1_1)?
 Supports comments, CRLF, bare and quoted dotted keys, regular table headers,
 single-line basic/literal strings, Unicode escapes, booleans, signed 64-bit
 integers (including hex/octal/binary and digit separators), decimal floats,
-arrays and inline tables with simple keys. Duplicate keys, conflicting tables,
+arrays and inline tables with dotted keys. Duplicate keys, conflicting tables,
 invalid escapes and excessive nesting fail. Number separators and integer bases
 are normalised without floating-point rounding. Decimal float tokens stay exact.
 
@@ -88,9 +88,10 @@ multiline inline tables, comments in them and trailing inline-table commas.
 The encoder writes the common 1.0/1.1 syntax, so no encoding switch is needed.
 
 This is a supported TOML subset, not a complete TOML 1.0/1.1 parser. Multiline
-strings, dates/times, infinities/NaNs, arrays of tables and dotted inline-table
-keys are not implemented. Unsupported input returns an error, never a partial
-tree. `InvalidToml(offset)` and `UnsupportedToml(offset)` use UTF-8 byte offsets.
+strings, dates/times, infinities/NaNs and arrays of tables are not implemented.
+Inline tables are self-contained, so later keys cannot extend them or their
+sub-tables. Unsupported input returns an error, never a partial tree.
+`InvalidToml(offset)` and `UnsupportedToml(offset)` use UTF-8 byte offsets.
 `validate` returns `Ok({})` only after checking the whole supported grammar.
 `UnsupportedToml` means validation is incomplete, not that the input is valid
 or invalid. Integer values outside the supported range are also unsupported.
