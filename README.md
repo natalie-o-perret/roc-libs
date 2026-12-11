@@ -12,6 +12,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 | [`data`](data) | `Data`, `Pretty`, `JsonCodec`, `JsonPrettifier`, `JsonValidator`, `Base64` | Data traversal, transformation, tree/table rendering, JSON codecs, Base64 |
 | [`protocols/ftp`](protocols/ftp) | `Ftp` | FTP replies, commands and data connection addresses |
 | [`protocols/irc`](protocols/irc) | `Irc` | IRC building blocks |
+| [`protocols/sftp`](protocols/sftp) | `Sftp` | SFTP v3 framing, version negotiation and status replies |
 | [`protocols/torrent`](protocols/torrent) | `Torrent` | BitTorrent bencode, metainfo, trackers and peer wire |
 
 The repository is private, so Roc can't download its release bundles by URL.
