@@ -90,6 +90,7 @@ import data.XmlCodec
 document = XmlCodec.decode("<greeting lang='en'>Hello <name>Alex</name>!</greeting>")?
 XmlCodec.encode(document)?
 XmlCodec.format("<root x='&amp;'><child/></root>")?
+XmlCodec.validate("<?xml version='1.1'?><root>&#1;</root>", V1_1)?
 ```
 
 `XmlCodec.Document` contains `declaration`, `before`, `root` and `after`.
@@ -106,16 +107,29 @@ are normalised per XML, and raw attribute whitespace becomes spaces while
 character references retain their values. Surrounding whitespace, comments and
 instructions are kept. Adjacent text-node boundaries are not preserved by encoding.
 
-DTDs, custom entities, XML 1.1 and non-UTF-8 declarations are unsupported.
-XML declarations support version `1.0` and optional `UTF-8` / `utf-8` encoding,
-without a standalone flag. Unsupported constructs return an error.
+`Version` is `V1_0` (XML 1.0 Fifth Edition) or `V1_1` (XML 1.1 Second Edition).
+Existing entry points default to 1.0. `validate`, `decode_version`,
+`encode_version` and `format_version` select the rules explicitly.
+Declarations must match the selected version. Missing declarations mean XML 1.0,
+so XML 1.1 requires a declaration in both input and constructed documents.
+Mismatches report `XmlVersionMismatch`, and unknown declarations report
+`UnsupportedXmlVersion`. XML 1.1 permits restricted control characters only in
+references, and normalises NEL / line-separator endings, including CR+NEL.
+The encoder escapes those values to preserve the decoded content.
+
+DTDs, custom entities and non-UTF-8 declarations remain unsupported.
+XML declarations support optional case-insensitive `UTF-8` encoding, without a
+standalone flag. `validate` checks well-formedness of the supported grammar,
+not DTD/XSD validity or namespace constraints. `UnsupportedXml` means unvalidated,
+not valid or invalid. Nesting exhaustion reports `TooDeep` separately.
 `InvalidXml(offset)` / `UnsupportedXml(offset)` count bytes after line-ending
 normalisation. No external entity is ever fetched or expanded.
 
 Encoding validates names, values, comments and instruction targets before
 escaping text and attributes. It rejects carriage returns in comments and
 instruction data, and leading instruction whitespace, which cannot round-trip
-through the normalised tree. `format` uses compact rendering, not indentation:
+through the normalised tree. XML 1.1 also rejects NEL/line-separator values in
+comments and instructions, where they cannot be escaped. `format` uses compact rendering, not indentation:
 inserting whitespace would change mixed content. It does not add a final newline.
 
 ## YamlCodec

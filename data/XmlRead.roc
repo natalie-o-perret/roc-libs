@@ -4,8 +4,8 @@ import XmlText
 import XmlAttrs
 
 XmlRead :: [].{
-	node : List(U8), U64, U64 -> Try((XmlNode, U64), XmlNode.Err)
-	node = |bytes, pos, depth| {
+	node : List(U8), U64, U64, XmlNode.Version -> Try((XmlNode, U64), XmlNode.Err)
+	node = |bytes, pos, depth, version| {
 		if XmlLex.starts(bytes, pos, "<!--") {
 			end = XmlLex.until(bytes, pos + 4, "-->")?
 			text = Str.from_utf8_lossy(bytes.sublist({ start: pos + 4, len: end - pos - 4 }))
@@ -24,28 +24,28 @@ XmlRead :: [].{
 			Ok('<') if XmlLex.starts(bytes, pos, "<!") => Err(UnsupportedXml(pos))
 			Ok('<') if depth < 128 => {
 				(name, next) = XmlLex.name(bytes, pos + 1)?
-				(attributes, after, ending) = XmlAttrs.read(bytes, next, [])?
+				(attributes, after, ending) = XmlAttrs.read(bytes, next, [], version)?
 				(children, end) = match ending {
 					Empty => Ok(([], after))
-					Open => content(bytes, after, depth + 1, name, [])
+					Open => content(bytes, after, depth + 1, name, version, [])
 					_ => Err(InvalidXml(pos))
 				}?
 				Ok((Element({ name, attributes, children }), end))
 			}
-			Ok('<') => Err(InvalidXml(pos))
-			_ => XmlText.read(bytes, pos, '<', []).map_ok(|(text, next)| (Text(text), next))
+			Ok('<') => Err(TooDeep)
+			_ => XmlText.read(bytes, pos, '<', version, []).map_ok(|(text, next)| (Text(text), next))
 		}
 	}
 }
 
-content : List(U8), U64, U64, Str, List(XmlNode) -> Try((List(XmlNode), U64), XmlNode.Err)
-content = |bytes, pos, depth, name, out| {
+content : List(U8), U64, U64, Str, XmlNode.Version, List(XmlNode) -> Try((List(XmlNode), U64), XmlNode.Err)
+content = |bytes, pos, depth, name, version, out| {
 	if XmlLex.starts(bytes, pos, "</") {
 		(closing, next) = XmlLex.name(bytes, pos + 2)?
 		after = XmlLex.space(bytes, next)
 		if (closing == name and bytes.get(after) == Ok('>')) Ok((out, after + 1)) else Err(InvalidXml(pos))
 	} else if (pos >= bytes.len()) Err(InvalidXml(pos)) else {
-		(item, next) = XmlRead.node(bytes, pos, depth)?
-		content(bytes, next, depth, name, out.append(item))
+		(item, next) = XmlRead.node(bytes, pos, depth, version)?
+		content(bytes, next, depth, name, version, out.append(item))
 	}
 }

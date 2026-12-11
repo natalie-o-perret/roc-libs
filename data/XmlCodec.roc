@@ -7,14 +7,25 @@ import XmlEncode
 XmlCodec :: [].{
 	Node : XmlNode
 	Document : XmlNode.Document
+	Version : XmlNode.Version
 	decode : Str -> Try(Document, XmlNode.Err)
 	decode = XmlDecode.read
+	decode_version : Str, Version -> Try(Document, XmlNode.Err)
+	decode_version = XmlDecode.read_version
+
+	## Well-formedness of the supported grammar, not DTD/XSD validity.
+	validate : Str, Version -> Try({}, XmlNode.Err)
+	validate = |text, version| decode_version(text, version).map_ok(|_| {})
 	encode : Document -> Try(Str, [InvalidXmlValue, TooDeep])
 	encode = XmlEncode.write
+	encode_version : Document, Version -> Try(Str, [InvalidXmlValue, TooDeep])
+	encode_version = XmlEncode.write_version
 
 	## Compact rendering preserves mixed-content whitespace, never inserts indentation.
-	format : Str -> Try(Str, [InvalidXml(U64), UnsupportedXml(U64), InvalidXmlValue, TooDeep])
+	format : Str -> Try(Str, XmlNode.FormatErr)
 	format = |text| encode(decode(text)?)
+	format_version : Str, Version -> Try(Str, XmlNode.FormatErr)
+	format_version = |text, version| encode_version(decode_version(text, version)?, version)
 }
 
 expect XmlCodec.format("<root x='&lt;&amp;&quot;'>hello<b/> world</root>") == Ok("<root x=\"&lt;&amp;&quot;\">hello<b/> world</root>")
@@ -51,3 +62,33 @@ expect {
 }
 expect XmlCodec.format("<a>one<![CDATA[two]]>three</a>") == Ok("<a>onetwothree</a>")
 expect XmlCodec.decode("<?xml-stylesheet href='local.css'?><a/>").is_ok()
+expect XmlCodec.validate("<a/>", V1_1) == Err(XmlVersionMismatch({ expected: V1_1, declared: V1_0 }))
+expect XmlCodec.validate("<?xml version='1.1'?><a/>", V1_0) == Err(XmlVersionMismatch({ expected: V1_0, declared: V1_1 }))
+expect XmlCodec.validate("<?xml version='1.0'?><a/>", V1_1) == Err(XmlVersionMismatch({ expected: V1_1, declared: V1_0 }))
+expect XmlCodec.validate("<?xml version='1.2'?><a/>", V1_1) == Err(UnsupportedXmlVersion("1.2"))
+expect XmlCodec.validate("<?xml version='1.0'?><a>&#1;</a>", V1_0).is_err()
+expect XmlCodec.validate("<?xml version='1.1'?><a>&#1;</a>", V1_1) == Ok({})
+expect XmlCodec.validate("<a>\u(007f)</a>", V1_0) == Ok({})
+expect XmlCodec.validate("<?xml version='1.1'?><a>\u(007f)</a>", V1_1).is_err()
+expect XmlCodec.decode_version("<?xml version='1.1'?><a>\r\u(0085)\u(0085)\u(2028)</a>", V1_1).map_ok(|document| document.root) == Ok(Element({ name: "a", attributes: [], children: [Text("\n\n\n")] }))
+expect XmlCodec.decode_version("<?xml version='1.0'?><a>\r\u(0085)\u(2028)</a>", V1_0).map_ok(|document| document.root) == Ok(Element({ name: "a", attributes: [], children: [Text("\n\u(0085)\u(2028)")] }))
+expect ["<?xml version='1.1'?><a>&#0;</a>", "<?xml version='1.1'?><a>\u(0001)</a>", "<?xml version='1.1'?><!--\u(007f)--><a/>", "<?xml version='1.1'\u(0085)?><a/>", "<?xml version='1.1'\u(2028)?><a/>"].all(|text| XmlCodec.validate(text, V1_1).is_err())
+expect XmlCodec.format_version("<?xml version='1.1'?><a x='&#x1;&#x85;'>&#x2028;</a>", V1_1) == Ok("<?xml version=\"1.1\" encoding=\"UTF-8\"?><a x=\"&#1;&#133;\">&#8232;</a>")
+expect {
+	document = XmlCodec.decode_version("<?xml version='1.1'?><a>&#1;&#x85;&#x2028;</a>", V1_1)?
+	XmlCodec.encode_version(document, V1_1).map_ok(|text| XmlCodec.decode_version(text, V1_1)) == Ok(Ok(document)) and XmlCodec.encode(document) == Err(InvalidXmlValue)
+}
+expect XmlCodec.validate("<!DOCTYPE a SYSTEM 'file:///never-read'><a/>", V1_0) == Err(UnsupportedXml(0))
+expect XmlCodec.validate(Str.repeat("<a>", 129).concat(Str.repeat("</a>", 129)), V1_0) == Err(TooDeep)
+expect [1.U32, 8, 9, 10, 11, 12, 13, 14, 31, 32, 127, 132, 133, 134, 159, 160].all(
+	|code| {
+		text = "<?xml version='1.1'?><a>&#${code.to_str()};</a>"
+		XmlCodec.validate(text, V1_1) == Ok({})
+	},
+)
+expect [1.U32, 8, 11, 12, 14, 31, 127, 132, 134, 159].map(
+	|code| {
+		character = Str.from_utf32_be([24, 16, 8, 0].map(|shift| code.shr_zf_wrap(shift).to_u8_wrap()))?
+		Ok(XmlCodec.validate("<?xml version='1.1'?><a>${character}</a>", V1_1).is_err())
+	},
+).all(|result| result == Ok(True))
