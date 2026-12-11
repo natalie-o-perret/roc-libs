@@ -1,1 +1,1 @@
-package [Base64, JsonPrettifier, JsonValidator] {}
+package [Base64, JsonCodec, JsonPrettifier, JsonValidator] {}

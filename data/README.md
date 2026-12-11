@@ -1,6 +1,32 @@
 # data
 
-Structured-data formatting for Roc.
+Structured-data codecs and formatting for Roc.
+
+## JsonCodec
+
+Decode JSON of any shape into a value tree, then encode, format or compact it.
+For records whose type is known in advance, use Roc's builtin `Json` codec.
+
+```roc
+import data.JsonCodec
+
+value = JsonCodec.decode("{\"z\":9007199254740993,\"a\":[]}")?
+JsonCodec.encode(value) # Ok("{\"a\":[],\"z\":9007199254740993}")
+JsonCodec.format("{\"b\":1.20e+4,\"a\":[]}") # sorted keys, two spaces, final newline
+JsonCodec.compact("{ \"b\": 1.00, \"a\": [] }") # Ok("{\"b\":1.00,\"a\":[]}")
+```
+
+`JsonCodec.Value` has `Null`, `Boolean(Bool)`, `Number(Str)`, `String(Str)`,
+`Array(List(Value))` and `Object(Dict(Str, Value))` cases.
+Number tokens stay exact, including large integers, trailing zeros and exponents.
+Encoding rejects invalid `Number` tokens rather than emitting malformed JSON.
+Object keys are sorted by UTF-8 bytes when encoding, and duplicate keys keep the
+last value when decoding. Compaction preserves key order and duplicate keys.
+
+Decoding and encoding support up to 128 nested containers.
+`InvalidJson(offset)` counts UTF-8 bytes. Escaped surrogate pairs are decoded,
+and unpaired surrogates are rejected, following Roc's string codec.
+Unicode decoding errors point to the string's opening quote.
 
 ## JsonPrettifier
 
