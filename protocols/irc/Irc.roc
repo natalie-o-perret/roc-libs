@@ -1,8 +1,10 @@
 ## IRC building blocks: parse and format lines with IRCv3 tags
 ## (RFC 1459, RFC 2812), line limits, and MODE changes.
+import History
 import Limits
 import Line
 import Modes
+import Reference
 
 Irc :: [].{
 
@@ -16,6 +18,11 @@ Irc :: [].{
 
 	## One change from a MODE line, like the `+o nick` in `+o-v nick other`.
 	ModeChange : Modes.Change
+
+	## A stored message, with its `time` in the IRCv3 server-time format.
+	HistoryEntry : Reference.Entry
+
+	HistoryErr : History.Err
 
 	## Parse one line. A trailing CR/LF is ignored.
 	parse : Str -> Try(Message, ParseErr)
@@ -40,6 +47,11 @@ Irc :: [].{
 	## The reverse of [parse_modes]: a sign only where it changes, args in order.
 	format_modes : List(ModeChange) -> { modes : Str, args : List(Str) }
 	format_modes = Modes.format
+
+	## Answer a CHATHISTORY request from `entries`, oldest first. `complete`
+	## says whether nothing was cut by `limit`.
+	select_history : List(HistoryEntry), Str, List(Str), U64 -> Try({ entries : List(HistoryEntry), complete : Bool }, HistoryErr)
+	select_history = History.select
 }
 
 expect Irc.parse("@msgid=abc :nick!u@h privmsg #roc :hi there").map_ok(Irc.format) == Ok("@msgid=abc :nick!u@h PRIVMSG #roc :hi there")
