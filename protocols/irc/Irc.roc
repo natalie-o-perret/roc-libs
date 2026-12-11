@@ -1,5 +1,7 @@
 ## IRC building blocks: parse and format lines with IRCv3 tags
-## (RFC 1459, RFC 2812), line limits, MODE changes, chat history and SASL.
+## (RFC 1459, RFC 2812), line limits, MODE changes, chat history, SASL, CTCP and DCC.
+import Ctcp
+import Dcc
 import History
 import Limits
 import Line
@@ -68,6 +70,25 @@ Irc :: [].{
 	## challenge is whole, then `Done(bytes)`, or `Abort` when it's malformed.
 	read_authenticate : Str, Str -> [More(Str), Done(List(U8)), Abort]
 	read_authenticate = Sasl.read
+
+	## CTCP inside a PRIVMSG or NOTICE: `\x01COMMAND args\x01`.
+	ctcp_encode : Str, Str -> Str
+	ctcp_encode = Ctcp.encode
+	ctcp_decode : Str -> Try({ command : Str, args : Str }, [NotCtcp])
+	ctcp_decode = Ctcp.decode
+
+	## The args of a `DCC SEND` CTCP. `mode` is `Active` or `Passive(token)`.
+	DccOffer : Dcc.Offer
+	parse_dcc_send : Str -> Try(DccOffer, [Malformed, InvalidHost(Str), InvalidPort(Str)])
+	parse_dcc_send = Dcc.parse_send
+	format_dcc_send : DccOffer -> Str
+	format_dcc_send = Dcc.format_send
+
+	## `DCC RESUME` and `DCC ACCEPT` args: filename, port, byte position.
+	format_dcc_resume : Str, U16, U64 -> Str
+	format_dcc_resume = Dcc.format_resume
+	format_dcc_accept : Str, U16, U64 -> Str
+	format_dcc_accept = Dcc.format_accept
 }
 
 expect Irc.parse("@msgid=abc :nick!u@h privmsg #roc :hi there").map_ok(Irc.format) == Ok("@msgid=abc :nick!u@h PRIVMSG #roc :hi there")

@@ -72,3 +72,16 @@ match Irc.read_authenticate(buffer, param) {
 
 Payloads are split into 400-character chunks, with a final `+` when the last one is exactly 400.
 It uses `Base64` from the `data` package, so `irc` depends on `../../data`.
+
+### CTCP and DCC
+
+```roc
+Irc.ctcp_encode("ACTION", "waves")       # "\u(0001)ACTION waves\u(0001)"
+Irc.ctcp_decode(trailing)                # Ok({ command: "DCC", args: "SEND ..." })
+
+Irc.parse_dcc_send("file.txt 3232235777 1234 102400")
+# Ok({ filename: "file.txt", host: "192.168.1.1", port: 1234, size: 102400, mode: Active })
+```
+
+`parse_dcc_send` takes the IPv4 address as a number or an address as text, quoted filenames with spaces, and port `0` or a 5th token as passive DCC (`Passive(token)`).
+`format_dcc_send`, `format_dcc_resume` and `format_dcc_accept` write the args back.
