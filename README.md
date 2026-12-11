@@ -10,6 +10,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 | --- | --- | --- |
 | [`api-docs`](api-docs) | `ApiDocs` | API documentation pages: Scalar and Swagger UI |
 | [`data`](data) | `JsonPrettifier`, `JsonValidator`, `Base64` | JSON formatting and validation, Base64 |
+| [`protocols/ftp`](protocols/ftp) | `Ftp` | FTP replies, commands and data connection addresses |
 | [`protocols/irc`](protocols/irc) | `Irc` | IRC building blocks |
 | [`protocols/torrent`](protocols/torrent) | `Torrent` | BitTorrent bencode, metainfo, trackers and peer wire |
 
