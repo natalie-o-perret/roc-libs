@@ -1,5 +1,7 @@
-## BitTorrent v1 (BEP 3): bencode, .torrent metainfo and piece bitfields.
+## BitTorrent v1 (BEP 3): bencode, .torrent metainfo and the peer wire protocol.
 import Bitfield
+import Handshake
+import Wire
 import Value
 import Decode
 import Encode
@@ -57,6 +59,25 @@ Torrent :: [].{
 	## A peer's bitfield message, checked against the torrent's piece count.
 	read_bitfield : List(U8), U64 -> Try(Bitfield, [WrongLength({ got : U64, want : U64 }), SpareBitsSet])
 	read_bitfield = Bitfield.from_bytes
+
+	## The 68-byte handshake for a 20-byte info hash and peer id.
+	handshake : List(U8), List(U8) -> List(U8)
+	handshake = Handshake.encode
+
+	## The remote peer id, when the bytes are a handshake for `info_hash`.
+	read_handshake : List(U8), List(U8) -> Try(List(U8), Handshake.Err)
+	read_handshake = Handshake.decode
+
+	## `KeepAlive`, `Choke`, `Have(index)`, `Request({ index, begin, length })`,
+	## `Piece({ index, begin, data })`... and `Unknown({ id, payload })`.
+	PeerMessage : Wire.Message
+
+	encode_message : PeerMessage -> List(U8)
+	encode_message = Wire.encode
+
+	## The 1st message in a buffer and the bytes after it, or `Incomplete`.
+	decode_message : List(U8) -> Try({ message : PeerMessage, rest : List(U8) }, Wire.DecodeErr)
+	decode_message = Wire.decode
 }
 
 expect Torrent.decode(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee")).map_ok(Torrent.encode) == Ok(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee"))

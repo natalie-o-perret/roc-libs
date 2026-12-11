@@ -11,7 +11,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 | [`api-docs`](api-docs) | `ApiDocs` | API documentation pages: Scalar and Swagger UI |
 | [`data`](data) | `JsonPrettifier`, `JsonValidator` | JSON formatting and validation |
 | [`protocols/irc`](protocols/irc) | `Irc` | IRC building blocks |
-| [`protocols/torrent`](protocols/torrent) | `Torrent` | BitTorrent bencode, metainfo and bitfields |
+| [`protocols/torrent`](protocols/torrent) | `Torrent` | BitTorrent bencode, metainfo, bitfields and peer wire |
 
 The repository is private, so Roc can't download its release bundles by URL.
 Use a path dependency for now:
