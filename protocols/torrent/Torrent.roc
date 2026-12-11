@@ -1,4 +1,5 @@
-## BitTorrent v1 (BEP 3): bencode, and the metainfo of .torrent files.
+## BitTorrent v1 (BEP 3): bencode, .torrent metainfo and piece bitfields.
+import Bitfield
 import Value
 import Decode
 import Encode
@@ -44,6 +45,18 @@ Torrent :: [].{
 	## The info hash as 40 lowercase hex characters, as magnet links use it.
 	info_hash_hex : MetaInfo -> Str
 	info_hash_hex = |meta| Sha1.to_hex(meta.info_hash)
+
+	## Which pieces a peer has: `.contains(i)`, `.set(i)`, `.count()`, and
+	## `.bytes` for the wire.
+	Bitfield : Bitfield
+
+	## A bitfield with all `pieces` missing.
+	bitfield : U64 -> Bitfield
+	bitfield = Bitfield.empty
+
+	## A peer's bitfield message, checked against the torrent's piece count.
+	read_bitfield : List(U8), U64 -> Try(Bitfield, [WrongLength({ got : U64, want : U64 }), SpareBitsSet])
+	read_bitfield = Bitfield.from_bytes
 }
 
 expect Torrent.decode(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee")).map_ok(Torrent.encode) == Ok(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee"))
