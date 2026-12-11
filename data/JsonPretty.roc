@@ -1,12 +1,12 @@
 ## Re-indent JSON for humans, two spaces per level.
 JsonPretty :: [].{
 
-	## Pretty-print JSON bytes without parsing them, so any JSON value works,
+	## Re-indent JSON bytes without parsing or validating them, so any JSON works,
 	## whatever its shape. Whitespace outside strings is dropped and replaced,
 	## and empty objects and arrays stay on one line: `{}` and `[]`.
 	## Invalid JSON is not rejected: it comes out re-indented as best effort.
-	format : List(U8) -> List(U8)
-	format = |bytes| {
+	reindent : List(U8) -> List(U8)
+	reindent = |bytes| {
 		start = ({ depth: 0, mode: Code }, [])
 		(_, out) = bytes.fold(
 			start,
@@ -18,9 +18,9 @@ JsonPretty :: [].{
 		out
 	}
 
-	## Same as [format], for JSON already held in a `Str`.
-	format_str : Str -> Str
-	format_str = |json| Str.from_utf8_lossy(format(Str.to_utf8(json)))
+	## Same as [reindent], for JSON already held in a `Str`.
+	reindent_str : Str -> Str
+	reindent_str = |json| Str.from_utf8_lossy(reindent(Str.to_utf8(json)))
 }
 
 ## Where we are in the JSON text. `Opened` is right after `{` or `[`,
@@ -78,9 +78,9 @@ is_space = |byte| byte == ' ' or byte == '\n' or byte == '\r' or byte == '\t'
 newline : U64 -> List(U8)
 newline = |depth| ['\n'].concat(List.repeat(' ', depth * 2))
 
-expect JsonPretty.format_str("{\"a\":[1,2],\"b\":{}}") == "{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": {}\n}"
-expect JsonPretty.format_str("[\"x,{\\\"y\\\":[]}\" , [ ]]") == "[\n  \"x,{\\\"y\\\":[]}\",\n  []\n]"
-expect JsonPretty.format_str(" 42 ") == "42"
-expect JsonPretty.format_str("]]") == "\n]\n]"
+expect JsonPretty.reindent_str("{\"a\":[1,2],\"b\":{}}") == "{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": {}\n}"
+expect JsonPretty.reindent_str("[\"x,{\\\"y\\\":[]}\" , [ ]]") == "[\n  \"x,{\\\"y\\\":[]}\",\n  []\n]"
+expect JsonPretty.reindent_str(" 42 ") == "42"
+expect JsonPretty.reindent_str("]]") == "\n]\n]"
 expect step({ depth: 1, mode: Code }, ',') == ({ depth: 1, mode: Code }, Many([',', '\n', ' ', ' ']))
 expect step({ depth: 1, mode: InStr }, ' ') == ({ depth: 1, mode: InStr }, One(' '))
