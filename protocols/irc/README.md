@@ -47,7 +47,7 @@ Answers IRCv3 `CHATHISTORY` requests from stored messages, oldest first.
 
 ```roc
 Irc.select_history(entries, "BEFORE", ["msgid=d"], 2)
-# Ok({ entries: [b, c], complete: Bool.false })
+# Ok({ entries: [b, c], complete: False })
 
 Irc.select_history(entries, "BETWEEN", ["timestamp=2026-09-08T12:00:00.000Z", "msgid=e"], 50)
 ```
