@@ -17,6 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         package: [data]
-    uses: natalie-o-perret/.github/.github/workflows/reusable-build-test-roc.yml@roc-build-test
+    uses: natalie-o-perret/.github/.github/workflows/reusable-build-test-roc.yml@main
     with:
       working-directory: ${{ matrix.package }}
