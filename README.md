@@ -39,6 +39,8 @@ roc test main.roc
 
 Each `.roc` file stays at 100 lines max, tests included. CI checks it.
 
+Benchmarks live in [`bench`](bench), with results.
+
 ## Licence
 
 MIT.
