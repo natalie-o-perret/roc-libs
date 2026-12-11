@@ -1,5 +1,5 @@
 ## IRC building blocks: parse and format lines with IRCv3 tags (RFC 1459,
-## RFC 2812), plus MODE changes, chat history, SASL, CTCP, DCC and XDCC.
+## RFC 2812), client/server sessions, a bouncer core, modes, history and transfers.
 import Ctcp
 import Dcc
 import History
@@ -10,6 +10,7 @@ import Sasl
 import Xdcc
 import Client
 import Server
+import Bouncer
 
 Irc :: [].{
 
@@ -59,6 +60,9 @@ Irc :: [].{
 
 	## Authenticated downstream registration and local command dispatch.
 	Server : Server
+
+	## Single-network bouncer core with authenticated attachment and recent replay.
+	Bouncer : Bouncer
 }
 
 expect Irc.parse("@msgid=abc :nick!u@h privmsg #roc :hi there").map_ok(Irc.format) == Ok("@msgid=abc :nick!u@h PRIVMSG #roc :hi there")

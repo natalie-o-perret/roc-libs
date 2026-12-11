@@ -7,6 +7,7 @@ import pf.Duration
 import pf.Stdout
 import pf.Tcp
 import irc.Irc
+import BouncerScenario
 
 main! = |_args| {
 	listener = Tcp.listen!("127.0.0.1", 0, Duration.seconds(2))?
@@ -38,7 +39,8 @@ main! = |_args| {
 	_ = check(joined.forward == ["JOIN #roc"], "validated command dispatch")?
 	denied = Irc.Server.authorise(auth.state, False)?
 	_ = check(denied.state.phase == Closed and denied.forward.is_empty(), "authentication refusal")?
-	Stdout.line!("IRC client/server loopback passed: fragmented registration, authentication, welcome, PING/PONG and command dispatch.")
+	_ = Stdout.line!("IRC client/server loopback passed: fragmented registration, authentication, welcome, PING/PONG and command dispatch.")?
+	BouncerScenario.run!({})
 }
 
 write! : Tcp.Connection, List(Str) => Try({}, _)
