@@ -1,5 +1,5 @@
-## Bencode, the encoding of .torrent files and tracker responses (BEP 3).
-Bencode :: [].{
+## Bencode decoding and encoding, the format of .torrent files and tracker responses (BEP 3).
+Torrent :: [].{
 
 	## A decoded value. Byte strings stay bytes, since torrents carry binary
 	## data such as piece hashes. Dictionary keys are byte strings too.
@@ -43,7 +43,7 @@ max_depth : U64
 max_depth = 64
 
 ## Parse the value starting at `pos`, returning it and the offset right after it.
-parse : List(U8), U64, U64 -> Try((Bencode.Value, U64), Bencode.DecodeErr)
+parse : List(U8), U64, U64 -> Try((Torrent.Value, U64), Torrent.DecodeErr)
 parse = |bytes, pos, depth|
 	if (depth > max_depth)
 		Err(TooDeep(pos))
@@ -60,7 +60,7 @@ parse = |bytes, pos, depth|
 					Err(UnexpectedByte(pos))
 		}
 
-parse_integer : List(U8), U64 -> Try((Bencode.Value, U64), Bencode.DecodeErr)
+parse_integer : List(U8), U64 -> Try((Torrent.Value, U64), Torrent.DecodeErr)
 parse_integer = |bytes, start| {
 	{ text, next } = text_until(bytes, start, 'e')?
 	digits = text.drop_prefix("-")
@@ -73,7 +73,7 @@ parse_integer = |bytes, start| {
 }
 
 ## A byte string: `<length>:<bytes>`.
-parse_bytes : List(U8), U64 -> Try((List(U8), U64), Bencode.DecodeErr)
+parse_bytes : List(U8), U64 -> Try((List(U8), U64), Torrent.DecodeErr)
 parse_bytes = |bytes, start| {
 	{ text, next } = text_until(bytes, start, ':')?
 	valid = is_digits(text) and has_leading_zero(text).not()
@@ -85,7 +85,7 @@ parse_bytes = |bytes, start| {
 		Ok((bytes.sublist({ start: next, len: count }), next + count))
 }
 
-parse_list : List(U8), U64, U64, List(Bencode.Value) -> Try((Bencode.Value, U64), Bencode.DecodeErr)
+parse_list : List(U8), U64, U64, List(Torrent.Value) -> Try((Torrent.Value, U64), Torrent.DecodeErr)
 parse_list = |bytes, pos, depth, items| match bytes.get(pos) {
 	Err(OutOfBounds) => Err(UnexpectedEnd)
 	Ok('e') => Ok((List(items), pos + 1))
@@ -95,7 +95,7 @@ parse_list = |bytes, pos, depth, items| match bytes.get(pos) {
 	}
 }
 
-parse_dict : List(U8), U64, U64, Dict(List(U8), Bencode.Value), [First, After(List(U8))] -> Try((Bencode.Value, U64), Bencode.DecodeErr)
+parse_dict : List(U8), U64, U64, Dict(List(U8), Torrent.Value), [First, After(List(U8))] -> Try((Torrent.Value, U64), Torrent.DecodeErr)
 parse_dict = |bytes, pos, depth, entries, previous| match bytes.get(pos) {
 	Err(OutOfBounds) => Err(UnexpectedEnd)
 	Ok('e') => Ok((Dictionary(entries), pos + 1))
@@ -118,7 +118,7 @@ parse_dict = |bytes, pos, depth, entries, previous| match bytes.get(pos) {
 }
 
 ## The text between `start` and the next `terminator`, and the offset after it.
-text_until : List(U8), U64, U8 -> Try({ text : Str, next : U64 }, Bencode.DecodeErr)
+text_until : List(U8), U64, U8 -> Try({ text : Str, next : U64 }, Torrent.DecodeErr)
 text_until = |bytes, start, terminator| {
 	rest = bytes.drop_first(start)
 	len = rest.find_first_index(|byte| byte == terminator).map_err(|_| UnexpectedEnd)?
@@ -150,10 +150,10 @@ compare_bytes = |left, right| match (left, right) {
 			compare_bytes(left_rest, right_rest)
 }
 
-decode_str : Str -> Try(Bencode.Value, Bencode.DecodeErr)
-decode_str = |text| Bencode.decode(Str.to_utf8(text))
+decode_str : Str -> Try(Torrent.Value, Torrent.DecodeErr)
+decode_str = |text| Torrent.decode(Str.to_utf8(text))
 
-bytes_of : Str -> Bencode.Value
+bytes_of : Str -> Torrent.Value
 bytes_of = |text| ByteString(Str.to_utf8(text))
 
 expect decode_str("i42e") == Ok(Integer(42))
@@ -180,6 +180,6 @@ expect decode_str("x") == Err(UnexpectedByte(0))
 expect decode_str("i1ei2e") == Err(TrailingBytes(3))
 expect decode_str(Str.repeat("l", 65).concat(Str.repeat("e", 65))).is_ok()
 expect decode_str(Str.repeat("l", 66).concat(Str.repeat("e", 66))) == Err(TooDeep(65))
-expect Bencode.decode([0x33, 0x3A, 0x00, 0xFF, 0x10]) == Ok(ByteString([0x00, 0xFF, 0x10]))
-expect Bencode.encode(Dictionary(Dict.from_list([(Str.to_utf8("zz"), Integer(1)), (Str.to_utf8("aa"), List([bytes_of("x")]))]))) == Str.to_utf8("d2:aal1:xe2:zzi1ee")
-expect decode_str("d4:infod6:lengthi3e4:name1:aee").map_ok(Bencode.encode) == Ok(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee"))
+expect Torrent.decode([0x33, 0x3A, 0x00, 0xFF, 0x10]) == Ok(ByteString([0x00, 0xFF, 0x10]))
+expect Torrent.encode(Dictionary(Dict.from_list([(Str.to_utf8("zz"), Integer(1)), (Str.to_utf8("aa"), List([bytes_of("x")]))]))) == Str.to_utf8("d2:aal1:xe2:zzi1ee")
+expect decode_str("d4:infod6:lengthi3e4:name1:aee").map_ok(Torrent.encode) == Ok(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee"))

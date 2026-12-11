@@ -1,1 +1,1 @@
-package [JsonFormatter] {}
+package [JsonPrettifier] {}

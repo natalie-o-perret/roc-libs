@@ -2,14 +2,14 @@
 
 IRC building blocks for Roc.
 
-## Message
+## Irc
 
 Parses and formats IRC lines (RFC 1459, RFC 2812), with IRCv3 message tags.
 
 ```roc
-import irc.Message
+import irc.Irc
 
-Message.parse("@msgid=abc :nick!user@host PRIVMSG #roc :hello world\r\n")
+Irc.parse("@msgid=abc :nick!user@host PRIVMSG #roc :hello world\r\n")
 # Ok({
 #   tags: { "msgid": "abc" },
 #   prefix: Prefix({ nick: "nick", user: "user", host: "host" }),
@@ -17,12 +17,10 @@ Message.parse("@msgid=abc :nick!user@host PRIVMSG #roc :hello world\r\n")
 #   params: ["#roc", "hello world"],
 # })
 
-Message.format({ tags: Dict.empty(), prefix: NoPrefix, command: "PRIVMSG", params: ["#roc", "hi there"] })
+Irc.format({ tags: Dict.empty(), prefix: NoPrefix, command: "PRIVMSG", params: ["#roc", "hi there"] })
 # "PRIVMSG #roc :hi there"
 ```
 
-`Message` is a nominal record, so a parsed message also has `msg.format()`, and its fields read as usual: `msg.command`, `msg.params`.
-
 Commands are uppercased on parse, tag values are unescaped, and a trailing CR/LF is ignored.
 `format` writes server tags before client-only `+` tags, and adds the `:` to the last param only when it needs one.
-`Message.input_too_long` checks a received line against the 4094-byte tag and 510-byte message limits.
+`Irc.input_too_long` checks a received line against the 4094-byte tag and 510-byte message limits.

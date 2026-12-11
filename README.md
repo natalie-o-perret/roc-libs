@@ -8,9 +8,9 @@ Each directory with a `main.roc` package header is its own Roc package.
 
 | Directory | Modules | Scope |
 | --- | --- | --- |
-| [`data`](data) | `JsonFormatter` | Structured-data formatting |
-| [`protocols/irc`](protocols/irc) | `Message` | IRC building blocks |
-| [`protocols/torrent`](protocols/torrent) | `Bencode` | BitTorrent building blocks |
+| [`data`](data) | `JsonPrettifier` | Structured-data formatting |
+| [`protocols/irc`](protocols/irc) | `Irc` | IRC building blocks |
+| [`protocols/torrent`](protocols/torrent) | `Torrent` | BitTorrent building blocks |
 
 The repository is private, so Roc can't download its release bundles by URL.
 Use a path dependency for now:
@@ -21,7 +21,7 @@ app [main!] {
 	data: "../roc-libs/data/main.roc",
 }
 
-import data.JsonFormatter
+import data.JsonPretty
 ```
 
 ## Development

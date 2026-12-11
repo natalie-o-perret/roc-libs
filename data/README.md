@@ -2,14 +2,14 @@
 
 Structured-data formatting for Roc.
 
-## JsonFormatter
+## JsonPrettifier
 
 Re-indents JSON with tabs or any number of spaces per level, without parsing or validating it, so any JSON works whatever its shape.
 
 ```roc
-import data.JsonFormatter
+import data.JsonPrettifier
 
-JsonFormatter.reindent_str("{\"a\":[1,2],\"b\":{}}", Spaces(2))
+JsonPrettifier.reindent_str("{\"a\":[1,2],\"b\":{}}", Spaces(2))
 # {
 #   "a": [
 #     1,
@@ -20,5 +20,5 @@ JsonFormatter.reindent_str("{\"a\":[1,2],\"b\":{}}", Spaces(2))
 ```
 
 Pass `Tab` instead of `Spaces(n)` to indent with tabs.
-`JsonFormatter.reindent` does the same on `List(U8)`, handy for HTTP bodies.
+`JsonPrettifier.reindent` does the same on `List(U8)`, handy for HTTP bodies.
 Invalid JSON is not rejected: it's re-indented as best effort.
