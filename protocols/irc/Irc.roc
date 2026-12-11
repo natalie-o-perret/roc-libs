@@ -9,6 +9,9 @@ Irc :: [].{
 
 	ParseErr : [Empty, NoSpaceAfterTags, NoSpaceAfterPrefix, NoCommand]
 
+	## One change from a MODE line, like the `+o nick` in `+o-v nick other`.
+	ModeChange : { sign : [Add, Remove], mode : U8, arg : [NoArg, Arg(Str)] }
+
 	## Parse one line. A trailing CR/LF is ignored.
 	parse : Str -> Try(Message, ParseErr)
 	parse = |raw| {
@@ -48,6 +51,47 @@ Irc :: [].{
 		Str.join_with(tags.concat(prefix).append(msg.command).concat(params), " ")
 	}
 
+	## Split a mode string and its args into changes: `+o-v+b` with
+	## `["nick", "other", "*!*@*"]` gives 3 changes, each with its arg.
+	## Modes that take an arg (`o h v b e I q a k`, and `l` when added)
+	## consume the next one. Missing args become `NoArg`.
+	parse_modes : Str, List(Str) -> List(ModeChange)
+	parse_modes = |modes, args| {
+		(_, changes) = Str.to_utf8(modes).fold(
+			({ sign: Add, args }, []),
+			|(ctx, so_far), byte| {
+				(next, emitted) = mode_step(ctx, byte)
+				(
+					next,
+					match emitted {
+						Skip => so_far
+						Keep(change) => so_far.append(change)
+					},
+				)
+			},
+		)
+		changes
+	}
+
+	## The reverse of [parse_modes]: a mode string with a sign only where it
+	## changes, and the args in order.
+	format_modes : List(ModeChange) -> { modes : Str, args : List(Str) }
+	format_modes = |changes| {
+		bytes = changes.map_with_index(
+			|change, index| {
+				sign_changed = if (index == 0) True else changes.get(index - 1).map_ok(|previous| previous.sign != change.sign).ok_or(True)
+				if (sign_changed) [sign_byte(change.sign), change.mode] else [change.mode]
+			},
+		)
+		args = changes.join_map(
+			|change| match change.arg {
+				Arg(arg) => [arg]
+				NoArg => []
+			},
+		)
+		{ modes: Str.from_utf8_lossy(bytes.join()), args }
+	}
+
 	## Whether a received line is over the limits: 4094 bytes of tag data,
 	## and 510 bytes for the rest, without CR/LF.
 	input_too_long : Str -> Bool
@@ -82,6 +126,33 @@ split_prefix = |line|
 			.map_err(|_| NoSpaceAfterPrefix)
 	else
 		Ok((NoPrefix, line))
+
+ModeCtx : { sign : [Add, Remove], args : List(Str) }
+
+## Pure transition over one byte of a mode string.
+mode_step : ModeCtx, U8 -> (ModeCtx, [Skip, Keep(Irc.ModeChange)])
+mode_step = |ctx, byte| match byte {
+	'+' => ({ ..ctx, sign: Add }, Skip)
+	'-' => ({ ..ctx, sign: Remove }, Skip)
+	_ =>
+		match (needs_arg(byte, ctx.sign), ctx.args) {
+			(True, [arg, .. as rest]) => ({ ..ctx, args: rest }, Keep({ sign: ctx.sign, mode: byte, arg: Arg(arg) }))
+			_ => (ctx, Keep({ sign: ctx.sign, mode: byte, arg: NoArg }))
+		}
+}
+
+needs_arg : U8, [Add, Remove] -> Bool
+needs_arg = |mode, sign| match mode {
+	'o' | 'O' | 'h' | 'v' | 'b' | 'e' | 'I' | 'q' | 'a' | 'k' => True
+	'l' => sign == Add
+	_ => False
+}
+
+sign_byte : [Add, Remove] -> U8
+sign_byte = |sign| match sign {
+	Add => '+'
+	Remove => '-'
+}
 
 ## Words until a `:` param, which takes the rest of the line.
 split_params : Str, List(Str) -> List(Str)
@@ -224,3 +295,11 @@ expect Irc.input_too_long(Str.repeat("a", 511))
 expect Irc.input_too_long("${Str.repeat("a", 510)}\r\n").not()
 expect Irc.parse("PING :irc.example.com").map_ok(Irc.format) == Ok("PING irc.example.com")
 expect Irc.parse(":nick!user PRIVMSG #c :hi there").map_ok(Irc.format) == Ok(":nick!user PRIVMSG #c :hi there")
+expect Irc.parse_modes("+o-v+b", ["nick", "other", "*!*@*"]) == [{ sign: Add, mode: 'o', arg: Arg("nick") }, { sign: Remove, mode: 'v', arg: Arg("other") }, { sign: Add, mode: 'b', arg: Arg("*!*@*") }]
+expect Irc.parse_modes("+l-l", ["10"]) == [{ sign: Add, mode: 'l', arg: Arg("10") }, { sign: Remove, mode: 'l', arg: NoArg }]
+expect Irc.parse_modes("+nt", []) == [{ sign: Add, mode: 'n', arg: NoArg }, { sign: Add, mode: 't', arg: NoArg }]
+expect Irc.parse_modes("+oo", ["nick"]) == [{ sign: Add, mode: 'o', arg: Arg("nick") }, { sign: Add, mode: 'o', arg: NoArg }]
+expect Irc.parse_modes("i", []) == [{ sign: Add, mode: 'i', arg: NoArg }]
+expect Irc.format_modes(Irc.parse_modes("+o-v+b", ["nick", "other", "*!*@*"])) == { modes: "+o-v+b", args: ["nick", "other", "*!*@*"] }
+expect Irc.format_modes(Irc.parse_modes("+nt-k", ["key"])) == { modes: "+nt-k", args: ["key"] }
+expect Irc.format_modes([]) == { modes: "", args: [] }
