@@ -1,4 +1,4 @@
-import TomlStrings
+import YamlQuoted
 
 YamlLex :: [].{
 	Version : [V1_1, V1_2]
@@ -32,7 +32,7 @@ YamlLex :: [].{
 	dash : Str -> Bool
 	dash = |text| text == "-" or text.starts_with("- ") or text.starts_with("-\t")
 	quoted : List(U8), U64, U64 -> Try((Str, U64), Err)
-	quoted = |bytes, pos, line| if (bytes.get(pos) == Ok('\'')) single(bytes, pos + 1, line, []) else TomlStrings.read(bytes, pos, V1_1).map_err(|_| UnsupportedYaml(line))
+	quoted = YamlQuoted.read
 }
 
 trim_end : List(U8), U64 -> U64
@@ -54,12 +54,4 @@ scan = |bytes, pos, quote, escaped, depth, colon| match bytes.get(pos) {
 	Ok(']') | Ok('}') => scan(bytes, pos + 1, 0, False, if (depth > 0) depth - 1 else 0, colon)
 	Ok(':') if colon and depth == 0 and (pos + 1 == bytes.len() or YamlLex.space(bytes, pos + 1) > pos + 1) => pos
 	_ => scan(bytes, pos + 1, 0, False, depth, colon)
-}
-
-single : List(U8), U64, U64, List(U8) -> Try((Str, U64), YamlLex.Err)
-single = |bytes, pos, line, out| match bytes.get(pos) {
-	Ok('\'') if bytes.get(pos + 1) == Ok('\'') => single(bytes, pos + 2, line, out.append('\''))
-	Ok('\'') => Ok((Str.from_utf8_lossy(out), pos + 1))
-	Ok(byte) => single(bytes, pos + 1, line, out.append(byte))
-	_ => Err(InvalidYaml(line))
 }

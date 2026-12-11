@@ -91,3 +91,8 @@ expect [V1_1, V1_2].all(
 	},
 )
 expect YamlCodec.validate(Str.repeat("[", 129).concat("null").concat(Str.repeat("]", 129)), V1_1) == Err(TooDeep)
+expect YamlCodec.validate("\"raw\u(007f)\"", V1_2) == Ok({})
+expect ["\"raw\u(0080)\"", "'raw\u(FFFF)'"].all(|text| YamlCodec.validate(text, V1_2) == Ok({}) and YamlCodec.validate(text, V1_1).is_err())
+expect ["plain\u(007f)", "# '\u(007f)", "value: text # \"\u(0080)"].all(|text| YamlCodec.validate(text, V1_2).is_err())
+expect YamlCodec.decode("\"\\0\\a\\v\\e\\ \\N\\_\\L\\P\\/\\xE9\"") == Ok(String("\u(0000)\u(0007)\u(000b)\u(001b) \u(0085)\u(00a0)\u(2028)\u(2029)/é"))
+expect [V1_1, V1_2].all(|version| ["\"\\q\"", "\"\\xG0\"", "\"\\ud800\"", "\"\\U00110000\""].all(|text| YamlCodec.validate(text, version).is_err()))

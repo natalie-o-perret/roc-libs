@@ -195,8 +195,11 @@ bounded to unsigned 64-bit magnitude. Range exhaustion reports unsupported input
 This is not a complete YAML 1.1/1.2 parser. Aliases, anchors, tags, other directives,
 multiline scalars/flow collections, complex or non-string mapping keys, implicit
 flow pairs and special floats are unsupported. Plain scalars containing quotes
-or flow brackets must be quoted instead. Double-quoted strings support the
-basic escapes shared with TOML, plus `\u` / `\U`, not every YAML escape.
+or flow brackets must be quoted instead. Single-line double-quoted strings
+support YAML's named escapes and fixed-width `\x` / `\u` / `\U` scalar escapes.
+YAML 1.2 permits raw non-C0 characters inside quoted scalars for JSON
+compatibility. YAML 1.1 requires non-printable characters to be escaped.
+Those characters remain invalid outside quotes and inside comments in both profiles.
 Unsupported input returns an error, never a partial document. `UnsupportedYaml`
 means unvalidated, not valid or invalid. Depth exhaustion reports `TooDeep`.
 `InvalidYaml(line)` / `UnsupportedYaml(line)` carry 1-based physical line numbers.
