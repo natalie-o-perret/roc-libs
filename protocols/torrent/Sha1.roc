@@ -1,6 +1,8 @@
 ## SHA-1 (RFC 3174), only because BitTorrent v1 info hashes need it.
 ## Roc's builtin Crypto has SHA-256 and BLAKE3, not SHA-1. Don't use this
 ## for anything security-related: SHA-1 is broken for that.
+import BigEndian
+
 Sha1 :: [].{
 
 	## The 20-byte digest of `message`.
@@ -8,7 +10,7 @@ Sha1 :: [].{
 	hash = |message| {
 		start = { a: 0x67452301, b: 0xEFCDAB89, c: 0x98BADCFE, d: 0x10325476, e: 0xC3D2E1F0 }
 		digest = pad(message).chunks_of(64).fold(start, compress)
-		[digest.a, digest.b, digest.c, digest.d, digest.e].join_map(be_bytes)
+		[digest.a, digest.b, digest.c, digest.d, digest.e].join_map(BigEndian.u32_bytes)
 	}
 
 	## Lowercase hex, the usual way to show a digest.
@@ -30,7 +32,7 @@ pad = |message| {
 
 compress : Words, List(U8) -> Words
 compress = |h, chunk| {
-	words = schedule(chunk.chunks_of(4).map(be_word))
+	words = schedule(chunk.chunks_of(4).map(|word| BigEndian.u32_at(word, 0).ok_or(0)))
 	s = words.fold_with_index(h, round)
 	{ a: h.a.plus_wrap(s.a), b: h.b.plus_wrap(s.b), c: h.c.plus_wrap(s.c), d: h.d.plus_wrap(s.d), e: h.e.plus_wrap(s.e) }
 }
@@ -63,12 +65,6 @@ round = |s, word, index| {
 
 rotate_left : U32, U8 -> U32
 rotate_left = |value, bits| value.shl_wrap(bits).bitwise_or(value.shr_zf_wrap(32 - bits))
-
-be_word : List(U8) -> U32
-be_word = |bytes| bytes.fold(0, |word, byte| word.shl_wrap(8).bitwise_or(byte.to_u32()))
-
-be_bytes : U32 -> List(U8)
-be_bytes = |word| [24, 16, 8, 0].map(|shift| word.shr_zf_wrap(shift).to_u8_wrap())
 
 hex_digit : U8 -> U8
 hex_digit = |nibble| if (nibble < 10) '0' + nibble else 'a' + nibble - 10

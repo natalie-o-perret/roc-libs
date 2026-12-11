@@ -52,3 +52,24 @@ Torrent.read_bitfield(payload, piece_count) # Err(WrongLength(...)) or Err(Spare
 ```
 
 `set` returns a new bitfield, and an out-of-range index leaves it unchanged.
+
+### Peer wire
+
+The handshake and messages that peers exchange, as bytes in and out. The connection itself is up to your platform, like basic-cli's `Tcp`.
+
+```roc
+send!(Torrent.handshake(meta.info_hash, my_peer_id))
+remote_id = Torrent.read_handshake(received, meta.info_hash)?
+
+send!(Torrent.encode_message(Request({ index: 0, begin: 0, length: 16384 })))
+
+match Torrent.decode_message(buffer) {
+    Ok({ message: Piece({ index, begin, data }), rest }) => ...
+    Ok({ message, rest }) => ...
+    Err(Incomplete) => # read more bytes, then try again
+    Err(TooLarge(_)) | Err(BadPayload(_)) => # drop the peer
+}
+```
+
+Messages are typed: `KeepAlive`, `Choke`, `Unchoke`, `Interested`, `NotInterested`, `Have`, `Bitfield`, `Request`, `Piece`, `Cancel`, and `Unknown({ id, payload })` for extensions.
+Payload sizes are checked on decode, and messages over 4 MiB are refused, like go-libs.
