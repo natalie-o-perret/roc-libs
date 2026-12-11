@@ -1,0 +1,22 @@
+---
+name: ci
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.package }})
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [data]
+    uses: natalie-o-perret/.github/.github/workflows/reusable-build-test-roc.yml@main
+    with:
+      working-directory: ${{ matrix.package }}

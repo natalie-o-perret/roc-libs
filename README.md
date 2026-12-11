@@ -1,2 +1,38 @@
 # roc-libs
-Roc libraries
+
+Roc libraries.
+
+## Packages
+
+Each directory with a `main.roc` package header is its own Roc package.
+
+| Directory | Modules | Scope |
+| --- | --- | --- |
+| [`data`](data) | `JsonPretty` | Structured-data formatting |
+
+The repository is private, so Roc can't download its release bundles by URL.
+Use a path dependency for now:
+
+```roc
+app [main!] {
+	pf: platform "...",
+	data: "../roc-libs/data/main.roc",
+}
+
+import data.JsonPretty
+```
+
+## Development
+
+Needs Roc 0.1.0.
+
+```sh
+cd data
+roc fmt --check .
+roc check main.roc
+roc test main.roc
+```
+
+## Licence
+
+MIT.
