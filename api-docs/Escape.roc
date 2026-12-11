@@ -13,6 +13,12 @@ Escape :: [].{
 		# JS line terminators, valid in JSON but not in older script parsers
 		"\"${escaped.replace_each("\u(2028)", "\\u2028").replace_each("\u(2029)", "\\u2029")}\""
 	}
+
+	json_bool : Bool -> Str
+	json_bool = |value| match value {
+		True => "true"
+		False => "false"
+	}
 }
 
 html_byte : U8 -> List(U8)
@@ -32,7 +38,8 @@ json_byte = |byte| match byte {
 	'\n' => ['\\', 'n']
 	'\r' => ['\\', 'r']
 	'\t' => ['\\', 't']
-	_ => if (byte < 0x20 or byte == '<' or byte == '>' or byte == '&') unicode_escape(byte) else [byte]
+	'<' | '>' | '&' => unicode_escape(byte)
+	_ => if (byte < 0x20) unicode_escape(byte) else [byte]
 }
 
 unicode_escape : U8 -> List(U8)

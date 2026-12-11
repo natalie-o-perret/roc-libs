@@ -16,13 +16,16 @@ Scalar :: [].{
 
 	page : Options -> Str
 	page = |options| {
-		(background, text) = if (options.dark_mode) ("#09090c", "#f3f3f4") else ("#ffffff", "#09090c")
+		(background, text) = match options.dark_mode {
+			True => ("#09090c", "#f3f3f4")
+			False => ("#ffffff", "#09090c")
+		}
 		config = Str.join_with(
 			[
 				"\"url\": ${Escape.json_string(options.spec_url)}",
 				"\"theme\": ${Escape.json_string(theme_name(options.theme))}",
 				"\"layout\": ${Escape.json_string(layout_name(options.layout))}",
-				"\"darkMode\": ${if (options.dark_mode) "true" else "false"}",
+				"\"darkMode\": ${Escape.json_bool(options.dark_mode)}",
 			],
 			", ",
 		)
