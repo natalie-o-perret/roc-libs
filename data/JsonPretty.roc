@@ -6,46 +6,60 @@ JsonPretty :: [].{
 	## and empty objects and arrays stay on one line: `{}` and `[]`.
 	## Invalid JSON is not rejected: it comes out re-indented as best effort.
 	format : List(U8) -> List(U8)
-	format = |bytes| bytes.fold({ out: [], depth: 0, mode: Code }, step).out
+	format = |bytes| {
+		start = ({ depth: 0, mode: Code }, [])
+		(_, out) = bytes.fold(
+			start,
+			|(ctx, emitted), byte| {
+				(next, emit) = step(ctx, byte)
+				(next, emitted.concat(emit))
+			},
+		)
+		out
+	}
 
 	## Same as [format], for JSON already held in a `Str`.
 	format_str : Str -> Str
 	format_str = |json| Str.from_utf8_lossy(format(Str.to_utf8(json)))
 }
 
-## `Opened` is right after `{` or `[`, before we know if the container is empty.
-State : { out : List(U8), depth : U64, mode : [Code, Opened, InStr, Escaped] }
+## Where we are in the JSON text. `Opened` is right after `{` or `[`,
+## before we know if the container is empty.
+Ctx : { depth : U64, mode : [Code, Opened, InStr, Escaped] }
 
-step : State, U8 -> State
-step = |state, byte| match state.mode {
+## Pure transition: the next context, and the bytes to emit for this one.
+step : Ctx, U8 -> (Ctx, List(U8))
+step = |ctx, byte| match ctx.mode {
 	InStr => match byte {
-		'\\' => { ..state, out: state.out.append(byte), mode: Escaped }
-		'"' => { ..state, out: state.out.append(byte), mode: Code }
-		_ => { ..state, out: state.out.append(byte) }
+		'\\' => ({ ..ctx, mode: Escaped }, [byte])
+		'"' => ({ ..ctx, mode: Code }, [byte])
+		_ => (ctx, [byte])
 	}
-	Escaped => { ..state, out: state.out.append(byte), mode: InStr }
-	Code => if (is_space(byte)) state else code(state, byte)
+	Escaped => ({ ..ctx, mode: InStr }, [byte])
+	Code => if (is_space(byte)) (ctx, []) else code(ctx, byte)
 	Opened =>
 		if (is_space(byte))
-			state
+			(ctx, [])
 		else if (byte == '}' or byte == ']')
-			{ out: state.out.append(byte), depth: state.depth.minus_saturated(1), mode: Code }
-		else
-			code({ ..state, out: state.out.concat(newline(state.depth)) }, byte)
+			({ depth: ctx.depth.minus_saturated(1), mode: Code }, [byte])
+		else {
+			(next, emit) = code(ctx, byte)
+			(next, newline(ctx.depth).concat(emit))
+		}
 }
 
-code : State, U8 -> State
-code = |state, byte| match byte {
-	'{' | '[' => { out: state.out.append(byte), depth: state.depth + 1, mode: Opened }
+code : Ctx, U8 -> (Ctx, List(U8))
+code = |ctx, byte| match byte {
+	'{' | '[' => ({ depth: ctx.depth + 1, mode: Opened }, [byte])
 	# saturate so stray closing brackets can't underflow
 	'}' | ']' => {
-		depth = state.depth.minus_saturated(1)
-		{ out: state.out.concat(newline(depth)).append(byte), depth, mode: Code }
+		depth = ctx.depth.minus_saturated(1)
+		({ depth, mode: Code }, newline(depth).concat([byte]))
 	}
-	',' => { ..state, out: state.out.append(byte).concat(newline(state.depth)), mode: Code }
-	':' => { ..state, out: state.out.concat([':', ' ']), mode: Code }
-	'"' => { ..state, out: state.out.append(byte), mode: InStr }
-	_ => { ..state, out: state.out.append(byte), mode: Code }
+	',' => ({ ..ctx, mode: Code }, [','].concat(newline(ctx.depth)))
+	':' => ({ ..ctx, mode: Code }, [':', ' '])
+	'"' => ({ ..ctx, mode: InStr }, [byte])
+	_ => ({ ..ctx, mode: Code }, [byte])
 }
 
 is_space : U8 -> Bool
@@ -58,3 +72,5 @@ expect JsonPretty.format_str("{\"a\":[1,2],\"b\":{}}") == "{\n  \"a\": [\n    1,
 expect JsonPretty.format_str("[\"x,{\\\"y\\\":[]}\" , [ ]]") == "[\n  \"x,{\\\"y\\\":[]}\",\n  []\n]"
 expect JsonPretty.format_str(" 42 ") == "42"
 expect JsonPretty.format_str("]]") == "\n]\n]"
+expect step({ depth: 1, mode: Code }, ',') == ({ depth: 1, mode: Code }, [',', '\n', ' ', ' '])
+expect step({ depth: 1, mode: InStr }, ' ') == ({ depth: 1, mode: InStr }, [' '])
