@@ -1,1 +1,5 @@
-package [Irc] {}
+package
+	[Irc]
+	{
+		data: "../../data/main.roc",
+	}

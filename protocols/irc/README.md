@@ -54,3 +54,21 @@ Irc.select_history(entries, "BETWEEN", ["timestamp=2026-09-08T12:00:00.000Z", "m
 
 Each entry is `{ time, msg }`, with `time` in the server-time format (`2026-09-08T12:00:00.000Z`).
 `LATEST`, `BEFORE`, `AFTER`, `AROUND` and `BETWEEN` work like in go-libs, and an unknown `msgid` selects nothing.
+
+### SASL
+
+The PLAIN and EXTERNAL payloads, and the base64 `AUTHENTICATE` chunks both ways (IRCv3 SASL).
+
+```roc
+Irc.authenticate_params(Irc.sasl_plain("", "jilles", "sesame"))
+# ["AGppbGxlcwBzZXNhbWU="], one AUTHENTICATE line each
+
+match Irc.read_authenticate(buffer, param) {
+    More(next) => # keep `next`, more chunks are coming
+    Done(challenge) => # the whole server challenge, decoded
+    Abort => # send AUTHENTICATE *
+}
+```
+
+Payloads are split into 400-character chunks, with a final `+` when the last one is exactly 400.
+It uses `Base64` from the `data` package, so `irc` depends on `../../data`.
