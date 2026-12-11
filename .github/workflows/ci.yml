@@ -13,19 +13,10 @@ permissions:
 jobs:
   test:
     name: test (${{ matrix.package }})
-    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         package: [data]
-    defaults:
-      run:
-        working-directory: ${{ matrix.package }}
-    steps:
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
-      - uses: roc-lang/setup-roc@19c9da4f0158ca74c4ac27d8999c17b5c2739cbf # main, 2026-11-25
-        with:
-          version: 0.1.0
-      - run: roc fmt --check .
-      - run: roc check main.roc
-      - run: roc test main.roc
+    uses: natalie-o-perret/.github/.github/workflows/reusable-build-test-roc.yml@roc-build-test
+    with:
+      working-directory: ${{ matrix.package }}
