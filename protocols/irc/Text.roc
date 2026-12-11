@@ -3,13 +3,11 @@ Text :: [].{
 
 	## Drop any trailing CR and LF, but keep other trailing spaces.
 	strip_crlf : Str -> Str
-	strip_crlf = |text|
-		if (text.ends_with("\r"))
-			strip_crlf(text.drop_suffix("\r"))
-		else if (text.ends_with("\n"))
-			strip_crlf(text.drop_suffix("\n"))
-		else
-			text
+	strip_crlf = |text| match Str.to_utf8(text).last() {
+		Ok('\r') => strip_crlf(text.drop_suffix("\r"))
+		Ok('\n') => strip_crlf(text.drop_suffix("\n"))
+		_ => text
+	}
 
 	## Drop leading spaces only, as IRC separates words with spaces.
 	trim_spaces : Str -> Str

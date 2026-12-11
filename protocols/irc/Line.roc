@@ -55,16 +55,15 @@ split_prefix = |line|
 
 ## Words until a `:` param, which takes the rest of the line.
 split_params : Str, List(Str) -> List(Str)
-split_params = |rest, params|
-	if (rest == "")
-		params
-	else if (rest.starts_with(":"))
-		params.append(rest.drop_prefix(":"))
-	else
+split_params = |rest, params| match Str.to_utf8(rest).first() {
+	Err(ListWasEmpty) => params
+	Ok(':') => params.append(rest.drop_prefix(":"))
+	Ok(_) =>
 		match rest.split_first(" ") {
 			Ok({ before, after }) => split_params(Text.trim_spaces(after), params.append(before))
 			Err(NotFound) => params.append(rest)
 		}
+}
 
 roundtrip : Str -> Bool
 roundtrip = |line| match Line.parse(line) {
