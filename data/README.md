@@ -49,6 +49,8 @@ import data.TomlCodec
 value = TomlCodec.decode("[server]\nport = 8080\nenabled = true")?
 TomlCodec.encode(value)?
 TomlCodec.format("z = 0xff\na = ['hello', true]")?
+TomlCodec.validate("x={a=1,}", V1_1)?
+TomlCodec.decode_version("x=\"\\xE9\"", V1_1)?
 ```
 
 Supports comments, CRLF, bare and quoted dotted keys, regular table headers,
@@ -58,11 +60,20 @@ arrays and inline tables with simple keys. Duplicate keys, conflicting tables,
 invalid escapes and excessive nesting fail. Number separators and integer bases
 are normalised without floating-point rounding. Decimal float tokens stay exact.
 
-This is a supported TOML subset, not a complete TOML 1.0 parser. Multiline
+`Version` is `V1_0` or `V1_1`. `decode` / `format` default to TOML 1.0.
+`decode_version`, `format_version` and `validate` take an explicit version.
+[TOML 1.1](https://toml.io/en/v1.1.0) additionally permits `\e`, `\xHH`,
+multiline inline tables, comments in them and trailing inline-table commas.
+The encoder writes the common 1.0/1.1 syntax, so no encoding switch is needed.
+
+This is a supported TOML subset, not a complete TOML 1.0/1.1 parser. Multiline
 strings, dates/times, infinities/NaNs, arrays of tables and dotted inline-table
 keys are not implemented. Unsupported input returns an error, never a partial
 tree. `InvalidToml(offset)` and `UnsupportedToml(offset)` use UTF-8 byte offsets.
-The unsupported error can also report malformed scalar tokens.
+`validate` returns `Ok({})` only after checking the whole supported grammar.
+`UnsupportedToml` means validation is incomplete, not that the input is valid
+or invalid. Integer values outside the supported range are also unsupported.
+Nesting limits return `TooDeep`, separately from malformed syntax.
 
 Encoding requires an object root, rejects null and invalid/unsupported numbers,
 sorts keys, writes nested objects as inline tables, and ends with a newline.

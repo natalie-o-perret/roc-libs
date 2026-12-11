@@ -24,13 +24,15 @@ TomlNumber :: [].{
 			_ if clean.starts_with("0x") or clean.starts_with("0o") or clean.starts_with("0b") => {
 				digits = Str.to_utf8(clean).drop_first(2)
 				_ = (if (!digits.is_empty() and digits.all(|byte| digit(Ok(byte), radix))) Ok({}) else Err(InvalidToml(pos)))?
-				value = I64.from_str(clean) ? |_| InvalidToml(pos)
+				value = I64.from_str(clean) ? |_| UnsupportedToml(pos)
 				Ok(Number(value.to_str()))
 			}
 			_ => {
 				normal = if (clean.starts_with("+")) Str.from_utf8_lossy(Str.to_utf8(clean).drop_first(1)) else clean
-				_ = (if (JsonValidator.is_valid(Str.to_utf8(normal)) and numeric_start(normal)) Ok({}) else Err(UnsupportedToml(pos)))?
-				_ = (if (normal.contains(".") or normal.contains("e") or normal.contains("E")) Ok({}) else I64.from_str(normal).map_ok(|_| {}).map_err(|_| InvalidToml(pos)))?
+				potential_date = normal.contains(":") or (bytes.len() >= 5 and bytes.get(4) == Ok('-'))
+				_ = (if (potential_date or ["inf", "-inf", "nan", "-nan"].contains(normal)) Err(UnsupportedToml(pos)) else Ok({}))?
+				_ = (if (JsonValidator.is_valid(Str.to_utf8(normal)) and numeric_start(normal)) Ok({}) else Err(InvalidToml(pos)))?
+				_ = (if (normal.contains(".") or normal.contains("e") or normal.contains("E")) Ok({}) else I64.from_str(normal).map_ok(|_| {}).map_err(|_| UnsupportedToml(pos)))?
 				Ok(Number(normal))
 			}
 		}

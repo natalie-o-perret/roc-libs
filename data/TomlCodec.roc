@@ -7,12 +7,21 @@ import TomlLex
 
 TomlCodec :: [].{
 	Value : DataValue
+	Version : TomlLex.Version
 	decode : Str -> Try(Value, TomlLex.Err)
 	decode = TomlDecode.read
+	decode_version : Str, Version -> Try(Value, TomlLex.Err)
+	decode_version = TomlDecode.read_version
+
+	## UnsupportedToml means unvalidated, not invalid. Limits report TooDeep.
+	validate : Str, Version -> Try({}, TomlLex.Err)
+	validate = |text, version| decode_version(text, version).map_ok(|_| {})
 	encode : Value -> Try(Str, [InvalidTomlValue, TooDeep])
 	encode = TomlEncode.write
 	format : Str -> Try(Str, [InvalidToml(U64), UnsupportedToml(U64), InvalidTomlValue, TooDeep])
 	format = |text| encode(decode(text)?)
+	format_version : Str, Version -> Try(Str, [InvalidToml(U64), UnsupportedToml(U64), InvalidTomlValue, TooDeep])
+	format_version = |text, version| encode(decode_version(text, version)?)
 }
 
 expect TomlCodec.decode("") == Ok(Object(Dict.empty()))
@@ -43,3 +52,11 @@ expect {
 }
 expect TomlCodec.encode(Object(Dict.from_list([("a", List.repeat(0, 127).fold(Array([]), |item, _| Array([item])))]))) == Err(TooDeep)
 expect ["x=0x1p2", "x=0x1.2", "x=0b1e2", "x=0x8000000000000000", "x=1.0_", "x=+_1"].map(TomlCodec.decode).all(Try.is_err)
+expect ["x=\"\\e\"", "x=\"\\xE9\"", "x={a=1,}", "x={\na=1\n}", "x={a=1, # comment\nb=2,}"].all(|text| TomlCodec.validate(text, V1_0).is_err() and TomlCodec.validate(text, V1_1) == Ok({}))
+expect TomlCodec.decode_version("\"\\x61\" = [\"\\e\\xE9\"]", V1_1) == Ok(Object(Dict.from_list([("a", Array([String("\u(001b)é")]))])))
+expect [V1_0, V1_1].all(|version| TomlCodec.validate("a='text'\nb=[true,1]\n[c]\nx=\"\\u00e9\"", version) == Ok({}))
+expect [V1_0, V1_1].all(|version| ["x=\"\\xG0\"", "x=\"\\x0\"", "x=\"\\q\"", "x={a=\n1}", "x={a\n=1}", "x=01", "x=unknown", "x={a=1,a=2}"].all(|text| TomlCodec.validate(text, version).is_err()))
+expect [V1_0, V1_1].all(|version| TomlCodec.validate("x='''unfinished support'''", version) == Err(UnsupportedToml(2)))
+expect TomlCodec.validate("x=9223372036854775808", V1_0) == Err(UnsupportedToml(2))
+expect TomlCodec.validate("x=".concat(Str.repeat("[", 129)).concat("0").concat(Str.repeat("]", 129)), V1_1) == Err(TooDeep)
+expect TomlCodec.format_version("x={\na=\"\\xE9\",\n}", V1_1) == Ok("\"x\" = {\"a\" = \"é\"}\n")
