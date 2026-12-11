@@ -2,17 +2,17 @@
 
 BitTorrent building blocks for Roc.
 
-## Bencode
+## Torrent
 
 Decodes and encodes bencode (BEP 3), the format of .torrent files and tracker responses.
 
 ```roc
-import torrent.Bencode
+import torrent.Torrent
 
-Bencode.decode(Str.to_utf8("d3:bar4:spam3:fooi42ee"))
+Torrent.decode(Str.to_utf8("d3:bar4:spam3:fooi42ee"))
 # Ok(Dictionary({ "bar": ByteString("spam"), "foo": Integer(42) }))
 
-Bencode.encode(List([Integer(1), ByteString(Str.to_utf8("a"))]))
+Torrent.encode(List([Integer(1), ByteString(Str.to_utf8("a"))]))
 # "li1e1:ae" as bytes
 ```
 

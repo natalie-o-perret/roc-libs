@@ -1,1 +1,1 @@
-package [Bencode] {}
+package [Torrent] {}

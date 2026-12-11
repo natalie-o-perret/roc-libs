@@ -1,1 +1,1 @@
-package [JsonPretty] {}
+package [JsonPrettifier] {}
