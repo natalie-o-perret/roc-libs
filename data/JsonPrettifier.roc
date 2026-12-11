@@ -49,23 +49,18 @@ write = |out, emit| match emit {
 
 ## Pure transition: the next context, and what to emit for this byte.
 step : Pad, Ctx, U8 -> (Ctx, Emit)
-step = |pad, ctx, byte| match ctx.mode {
-	InStr => match byte {
-		'\\' => ({ ..ctx, mode: Escaped }, One(byte))
-		'"' => ({ ..ctx, mode: Code }, One(byte))
-		_ => (ctx, One(byte))
+step = |pad, ctx, byte| match (ctx.mode, byte) {
+	(InStr, '\\') => ({ ..ctx, mode: Escaped }, One(byte))
+	(InStr, '"') => ({ ..ctx, mode: Code }, One(byte))
+	(InStr, _) => (ctx, One(byte))
+	(Escaped, _) => ({ ..ctx, mode: InStr }, One(byte))
+	(_, ' ') | (_, '\n') | (_, '\r') | (_, '\t') => (ctx, None)
+	(Opened, '}') | (Opened, ']') => ({ depth: ctx.depth.minus_saturated(1), mode: Code }, One(byte))
+	(Opened, _) => {
+		(next, emit) = code(pad, ctx, byte)
+		(next, Many(write(newline(pad, ctx.depth), emit)))
 	}
-	Escaped => ({ ..ctx, mode: InStr }, One(byte))
-	Code => if (is_space(byte)) (ctx, None) else code(pad, ctx, byte)
-	Opened =>
-		if (is_space(byte))
-			(ctx, None)
-		else if (byte == '}' or byte == ']')
-			({ depth: ctx.depth.minus_saturated(1), mode: Code }, One(byte))
-		else {
-			(next, emit) = code(pad, ctx, byte)
-			(next, Many(write(newline(pad, ctx.depth), emit)))
-		}
+	(Code, _) => code(pad, ctx, byte)
 }
 
 code : Pad, Ctx, U8 -> (Ctx, Emit)
@@ -81,9 +76,6 @@ code = |pad, ctx, byte| match byte {
 	'"' => ({ ..ctx, mode: InStr }, One(byte))
 	_ => ({ ..ctx, mode: Code }, One(byte))
 }
-
-is_space : U8 -> Bool
-is_space = |byte| byte == ' ' or byte == '\n' or byte == '\r' or byte == '\t'
 
 newline : Pad, U64 -> List(U8)
 newline = |pad, depth| ['\n'].concat(List.repeat(pad.fill, depth * pad.width))
