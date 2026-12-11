@@ -8,6 +8,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 
 | Directory | Modules | Scope |
 | --- | --- | --- |
+| [`api-docs`](api-docs) | `ApiDocs` | API documentation pages |
 | [`data`](data) | `JsonPrettifier` | Structured-data formatting |
 | [`protocols/irc`](protocols/irc) | `Irc` | IRC building blocks |
 | [`protocols/torrent`](protocols/torrent) | `Torrent` | BitTorrent bencode and metainfo |
