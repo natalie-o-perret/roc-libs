@@ -12,7 +12,7 @@ JsonPretty :: [].{
 			start,
 			|(ctx, emitted), byte| {
 				(next, emit) = step(ctx, byte)
-				(next, emitted.concat(emit))
+				(next, write(emitted, emit))
 			},
 		)
 		out
@@ -27,39 +27,49 @@ JsonPretty :: [].{
 ## before we know if the container is empty.
 Ctx : { depth : U64, mode : [Code, Opened, InStr, Escaped] }
 
-## Pure transition: the next context, and the bytes to emit for this one.
-step : Ctx, U8 -> (Ctx, List(U8))
+## What a step outputs. `One` avoids allocating a list for the common case.
+Emit : [None, One(U8), Many(List(U8))]
+
+write : List(U8), Emit -> List(U8)
+write = |out, emit| match emit {
+	None => out
+	One(byte) => out.append(byte)
+	Many(bytes) => out.concat(bytes)
+}
+
+## Pure transition: the next context, and what to emit for this byte.
+step : Ctx, U8 -> (Ctx, Emit)
 step = |ctx, byte| match ctx.mode {
 	InStr => match byte {
-		'\\' => ({ ..ctx, mode: Escaped }, [byte])
-		'"' => ({ ..ctx, mode: Code }, [byte])
-		_ => (ctx, [byte])
+		'\\' => ({ ..ctx, mode: Escaped }, One(byte))
+		'"' => ({ ..ctx, mode: Code }, One(byte))
+		_ => (ctx, One(byte))
 	}
-	Escaped => ({ ..ctx, mode: InStr }, [byte])
-	Code => if (is_space(byte)) (ctx, []) else code(ctx, byte)
+	Escaped => ({ ..ctx, mode: InStr }, One(byte))
+	Code => if (is_space(byte)) (ctx, None) else code(ctx, byte)
 	Opened =>
 		if (is_space(byte))
-			(ctx, [])
+			(ctx, None)
 		else if (byte == '}' or byte == ']')
-			({ depth: ctx.depth.minus_saturated(1), mode: Code }, [byte])
+			({ depth: ctx.depth.minus_saturated(1), mode: Code }, One(byte))
 		else {
 			(next, emit) = code(ctx, byte)
-			(next, newline(ctx.depth).concat(emit))
+			(next, Many(write(newline(ctx.depth), emit)))
 		}
 }
 
-code : Ctx, U8 -> (Ctx, List(U8))
+code : Ctx, U8 -> (Ctx, Emit)
 code = |ctx, byte| match byte {
-	'{' | '[' => ({ depth: ctx.depth + 1, mode: Opened }, [byte])
+	'{' | '[' => ({ depth: ctx.depth + 1, mode: Opened }, One(byte))
 	# saturate so stray closing brackets can't underflow
 	'}' | ']' => {
 		depth = ctx.depth.minus_saturated(1)
-		({ depth, mode: Code }, newline(depth).concat([byte]))
+		({ depth, mode: Code }, Many(newline(depth).append(byte)))
 	}
-	',' => ({ ..ctx, mode: Code }, [','].concat(newline(ctx.depth)))
-	':' => ({ ..ctx, mode: Code }, [':', ' '])
-	'"' => ({ ..ctx, mode: InStr }, [byte])
-	_ => ({ ..ctx, mode: Code }, [byte])
+	',' => ({ ..ctx, mode: Code }, Many([','].concat(newline(ctx.depth))))
+	':' => ({ ..ctx, mode: Code }, Many([':', ' ']))
+	'"' => ({ ..ctx, mode: InStr }, One(byte))
+	_ => ({ ..ctx, mode: Code }, One(byte))
 }
 
 is_space : U8 -> Bool
@@ -72,5 +82,5 @@ expect JsonPretty.format_str("{\"a\":[1,2],\"b\":{}}") == "{\n  \"a\": [\n    1,
 expect JsonPretty.format_str("[\"x,{\\\"y\\\":[]}\" , [ ]]") == "[\n  \"x,{\\\"y\\\":[]}\",\n  []\n]"
 expect JsonPretty.format_str(" 42 ") == "42"
 expect JsonPretty.format_str("]]") == "\n]\n]"
-expect step({ depth: 1, mode: Code }, ',') == ({ depth: 1, mode: Code }, [',', '\n', ' ', ' '])
-expect step({ depth: 1, mode: InStr }, ' ') == ({ depth: 1, mode: InStr }, [' '])
+expect step({ depth: 1, mode: Code }, ',') == ({ depth: 1, mode: Code }, Many([',', '\n', ' ', ' ']))
+expect step({ depth: 1, mode: InStr }, ' ') == ({ depth: 1, mode: InStr }, One(' '))
