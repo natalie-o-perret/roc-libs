@@ -25,8 +25,8 @@ XmlLex :: [].{
 	reserved : Str -> Bool
 	reserved = |target| Str.to_utf8(target).map(|byte| if (byte >= 'A' and byte <= 'Z') byte + 32 else byte) == ['x', 'm', 'l']
 
-	normalise : List(U8) -> List(U8)
-	normalise = |bytes| normalised(bytes, [])
+	normalise : List(U8), XmlNode.Version -> List(U8)
+	normalise = |bytes, version| normalised(bytes, version, [])
 }
 
 name_end : List(U8), U64 -> U64
@@ -35,10 +35,13 @@ name_end = |bytes, pos| match XmlChars.point(bytes, pos) {
 	_ => pos
 }
 
-normalised : List(U8), List(U8) -> List(U8)
-normalised = |bytes, out| match bytes {
+normalised : List(U8), XmlNode.Version, List(U8) -> List(U8)
+normalised = |bytes, version, out| match bytes {
 	[] => out
-	['\r', '\n', .. as rest] => normalised(rest, out.append('\n'))
-	['\r', .. as rest] => normalised(rest, out.append('\n'))
-	[byte, .. as rest] => normalised(rest, out.append(byte))
+	['\r', '\n', .. as rest] => normalised(rest, version, out.append('\n'))
+	['\r', 0xC2, 0x85, .. as rest] if version == V1_1 => normalised(rest, version, out.append('\n'))
+	[0xC2, 0x85, .. as rest] if version == V1_1 => normalised(rest, version, out.append('\n'))
+	[0xE2, 0x80, 0xA8, .. as rest] if version == V1_1 => normalised(rest, version, out.append('\n'))
+	['\r', .. as rest] => normalised(rest, version, out.append('\n'))
+	[byte, .. as rest] => normalised(rest, version, out.append(byte))
 }

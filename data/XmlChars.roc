@@ -1,8 +1,11 @@
 import XmlNode
 
 XmlChars :: [].{
-	valid : U32 -> Bool
-	valid = |code| code == 9 or code == 10 or code == 13 or (code >= 32 and code <= 0xD7FF) or (code >= 0xE000 and code <= 0xFFFD) or (code >= 0x10000 and code <= 0x10FFFF)
+	valid : U32, XmlNode.Version -> Bool
+	valid = |code, version| code == 9 or code == 10 or code == 13 or (code >= (if (version == V1_1) 1 else 32) and code <= 0xD7FF) or (code >= 0xE000 and code <= 0xFFFD) or (code >= 0x10000 and code <= 0x10FFFF)
+
+	restricted : U32 -> Bool
+	restricted = |code| [(1, 8), (11, 12), (14, 31), (127, 132), (134, 159)].any(|(low, high)| code >= low and code <= high)
 
 	point : List(U8), U64 -> Try((U32, U64), XmlNode.Err)
 	point = |bytes, pos| {
@@ -19,10 +22,10 @@ XmlChars :: [].{
 	name_char : U32 -> Bool
 	name_char = |code| name_start(code) or code == '-' or code == '.' or code == 0xB7 or (code >= '0' and code <= '9') or (code >= 0x300 and code <= 0x36F) or (code >= 0x203F and code <= 0x2040)
 
-	check : List(U8), U64 -> Try({}, XmlNode.Err)
-	check = |bytes, pos| if (pos >= bytes.len()) Ok({}) else {
+	check : List(U8), U64, XmlNode.Version, Bool -> Try({}, XmlNode.Err)
+	check = |bytes, pos, version, literal| if (pos >= bytes.len()) Ok({}) else {
 		(code, next) = point(bytes, pos)?
-		if (valid(code)) check(bytes, next) else Err(InvalidXml(pos))
+		if (valid(code, version) and !(literal and version == V1_1 and restricted(code))) check(bytes, next, version, literal) else Err(InvalidXml(pos))
 	}
 
 	whitespace : Str -> Bool

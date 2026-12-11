@@ -3,8 +3,8 @@ import XmlLex
 import XmlText
 
 XmlAttrs :: [].{
-	read : List(U8), U64, List((Str, Str)) -> Try((List((Str, Str)), U64, [Open, Empty, Declaration]), XmlNode.Err)
-	read = |bytes, pos, out| {
+	read : List(U8), U64, List((Str, Str)), XmlNode.Version -> Try((List((Str, Str)), U64, [Open, Empty, Declaration]), XmlNode.Err)
+	read = |bytes, pos, out, version| {
 		after = XmlLex.space(bytes, pos)
 		match bytes.get(after) {
 			Ok('>') => Ok((out, after + 1, Open))
@@ -18,8 +18,8 @@ XmlAttrs :: [].{
 				start = XmlLex.space(bytes, equals + 1)
 				quote = bytes.get(start) ? |_| InvalidXml(start)
 				_ = (if (quote == '"' or quote == '\'') Ok({}) else Err(InvalidXml(start)))?
-				(value, end) = XmlText.read(bytes, start + 1, quote, [])?
-				read(bytes, end + 1, out.append((name, value)))
+				(value, end) = XmlText.read(bytes, start + 1, quote, version, [])?
+				read(bytes, end + 1, out.append((name, value)), version)
 			}
 			_ => Err(InvalidXml(after))
 		}
