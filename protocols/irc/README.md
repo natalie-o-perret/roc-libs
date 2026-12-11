@@ -5,7 +5,7 @@ IRC building blocks for Roc.
 ## Irc
 
 Parses and formats IRC lines (RFC 1459, RFC 2812), with IRCv3 message tags.
-The rest lives in namespaces under `Irc`: `Irc.Modes`, `Irc.History`, `Irc.Sasl`, `Irc.Ctcp` and `Irc.Dcc`.
+The rest lives in namespaces under `Irc`: `Irc.Modes`, `Irc.History`, `Irc.Sasl`, `Irc.Ctcp`, `Irc.Dcc` and `Irc.Xdcc`.
 
 ```roc
 import irc.Irc
@@ -86,3 +86,15 @@ Irc.Dcc.parse_send("file.txt 3232235777 1234 102400")
 
 `Irc.Dcc.parse_send` takes the IPv4 address as a number or an address as text, quoted filenames with spaces, and port `0` or a 5th token as passive DCC (`Passive(token)`).
 `Irc.Dcc.format_send`, `format_resume` and `format_accept` write the args back.
+
+### XDCC
+
+```roc
+Irc.Xdcc.parse_pack(" #3  12x  [45.6M]  some.movie.2024.mkv")
+# Ok({ number: 3, gets: 12, size: Known(47815065), filename: "some.movie.2024.mkv" })
+
+Irc.Xdcc.request(3)          # "XDCC SEND #3", to send to the bot
+Irc.Xdcc.format_size(47815065) # "45.6M"
+```
+
+Pack lines follow iroffer's format. Sizes with an unreadable `[...]` come back as `Unknown`.

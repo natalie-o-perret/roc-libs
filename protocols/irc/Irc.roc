@@ -1,5 +1,5 @@
 ## IRC building blocks: parse and format lines with IRCv3 tags (RFC 1459,
-## RFC 2812), plus MODE changes, chat history, SASL, CTCP and DCC.
+## RFC 2812), plus MODE changes, chat history, SASL, CTCP, DCC and XDCC.
 import Ctcp
 import Dcc
 import History
@@ -7,6 +7,7 @@ import Limits
 import Line
 import Modes
 import Sasl
+import Xdcc
 
 Irc :: [].{
 
@@ -47,6 +48,9 @@ Irc :: [].{
 
 	## `Irc.Dcc.parse_send(args)`, `format_send`, `format_resume`, `format_accept`.
 	Dcc : Dcc
+
+	## `Irc.Xdcc.parse_pack(line)` for bot pack lists, `format_size`, `request(number)`.
+	Xdcc : Xdcc
 }
 
 expect Irc.parse("@msgid=abc :nick!u@h privmsg #roc :hi there").map_ok(Irc.format) == Ok("@msgid=abc :nick!u@h PRIVMSG #roc :hi there")
