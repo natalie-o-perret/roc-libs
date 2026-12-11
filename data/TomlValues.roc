@@ -2,13 +2,14 @@ import DataValue
 import TomlLex
 import TomlNumber
 import TomlStrings
+import TomlTree
 
 TomlValues :: [].{
 	read : List(U8), U64, U64, TomlLex.Version -> Try((DataValue, U64), TomlLex.Err)
 	read = |bytes, pos, depth, version| match bytes.get(pos) {
 		Ok('"') | Ok('\'') => TomlStrings.read(bytes, pos, version).map_ok(|(text, next)| (String(text), next))
 		Ok('[') if depth < 128 => array(bytes, TomlLex.skip(bytes, pos + 1)?, depth + 1, version, [])
-		Ok('{') if depth < 128 => table(bytes, table_space(bytes, pos + 1, version)?, depth + 1, version, Dict.empty())
+		Ok('{') if depth < 128 => table(bytes, table_space(bytes, pos + 1, version)?, depth + 1, version, Dict.empty(), [])
 		Ok('[') | Ok('{') => Err(TooDeep)
 		_ => {
 			next = atom_end(bytes, pos)
@@ -33,27 +34,24 @@ array = |bytes, pos, depth, version, out| match bytes.get(pos) {
 	}
 }
 
-table : List(U8), U64, U64, TomlLex.Version, Dict(Str, DataValue) -> Try((DataValue, U64), TomlLex.Err)
-table = |bytes, pos, depth, version, out| match bytes.get(pos) {
+table : List(U8), U64, U64, TomlLex.Version, Dict(Str, DataValue), List(List(Str)) -> Try((DataValue, U64), TomlLex.Err)
+table = |bytes, pos, depth, version, out, assigned| match bytes.get(pos) {
 	Ok('}') => Ok((Object(out), pos + 1))
 	_ => {
 		(keys, after_key) = TomlLex.key(bytes, pos, [], version)?
-		name = match keys {
-			[single] => single
-			_ => {
-				return Err(UnsupportedToml(pos))
-			}
-		}
-		_ = (if (out.contains(name) or bytes.get(after_key) != Ok('=')) Err(InvalidToml(after_key)) else Ok({}))?
-		(value, next) = TomlValues.read(bytes, TomlLex.horizontal(bytes, after_key + 1), depth, version)?
+		value_depth = depth + keys.len() - 1
+		_ = (if (value_depth <= 128) Ok({}) else Err(TooDeep))?
+		_ = (if (assigned.any(|parent| TomlTree.prefix(parent, keys)) or bytes.get(after_key) != Ok('=')) Err(InvalidToml(after_key)) else Ok({}))?
+		(value, next) = TomlValues.read(bytes, TomlLex.horizontal(bytes, after_key + 1), value_depth, version)?
+		updated = TomlTree.put(out, keys, value, False, pos)?
 		after = table_space(bytes, next, version)?
 		match bytes.get(after) {
 			Ok(',') => {
 				following = table_space(bytes, after + 1, version)?
 				_ = (if (version == V1_0 and bytes.get(following) == Ok('}')) Err(InvalidToml(following)) else Ok({}))?
-				table(bytes, following, depth, version, out.insert(name, value))
+				table(bytes, following, depth, version, updated, assigned.append(keys))
 			}
-			Ok('}') => Ok((Object(out.insert(name, value)), after + 1))
+			Ok('}') => Ok((Object(updated), after + 1))
 			_ => Err(InvalidToml(after))
 		}
 	}
@@ -67,3 +65,20 @@ atom_end = |bytes, pos| match bytes.get(pos) {
 	Err(_) | Ok(' ') | Ok('\t') | Ok('\r') | Ok('\n') | Ok('#') | Ok(',') | Ok(']') | Ok('}') => pos
 	_ => atom_end(bytes, pos + 1)
 }
+
+expect [V1_0, V1_1].all(
+	|version| ["{a.b=1,a.b=2}", "{a.b=1,'a'.\"b\"=2}", "{a=1,a.b=2}", "{a.b=1,a=2}", "{a={},a.b=2}", "{a.b={},a.b.c=2}", "{a.b=1,a={c=2}}", "{a.b=1,a.b.c=2}"].all(
+		|text| match TomlValues.read(Str.to_utf8(text), 0, 1, version) {
+			Err(InvalidToml(_)) => True
+			_ => False
+		},
+	),
+)
+expect [V1_0, V1_1].all(
+	|version| ["{a..b=1}", "{.a=1}", "{a.=1}", "{a.\nb=1}", "{a.b 1}", "{a.b=1 c=2}"].all(
+		|text| match TomlValues.read(Str.to_utf8(text), 0, 1, version) {
+			Err(InvalidToml(_)) => True
+			_ => False
+		},
+	),
+)
