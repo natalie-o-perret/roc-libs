@@ -50,15 +50,13 @@ schedule = |words| {
 
 round : Words, U32, U64 -> Words
 round = |s, word, index| {
-	(mix, constant) =
-		if (index < 20)
-			(s.b.bitwise_and(s.c).bitwise_or(s.b.bitwise_not().bitwise_and(s.d)), 0x5A827999)
-		else if (index < 40)
-			(s.b.bitwise_xor(s.c).bitwise_xor(s.d), 0x6ED9EBA1)
-		else if (index < 60)
-			(s.b.bitwise_and(s.c).bitwise_or(s.b.bitwise_and(s.d)).bitwise_or(s.c.bitwise_and(s.d)), 0x8F1BBCDC)
-		else
-			(s.b.bitwise_xor(s.c).bitwise_xor(s.d), 0xCA62C1D6)
+	## 4 stages of 20 rounds, each with its own mixing function and constant.
+	(mix, constant) = match index.div_trunc_by(20) {
+		0 => (s.b.bitwise_and(s.c).bitwise_or(s.b.bitwise_not().bitwise_and(s.d)), 0x5A827999)
+		1 => (s.b.bitwise_xor(s.c).bitwise_xor(s.d), 0x6ED9EBA1)
+		2 => (s.b.bitwise_and(s.c).bitwise_or(s.b.bitwise_and(s.d)).bitwise_or(s.c.bitwise_and(s.d)), 0x8F1BBCDC)
+		_ => (s.b.bitwise_xor(s.c).bitwise_xor(s.d), 0xCA62C1D6)
+	}
 	next = rotate_left(s.a, 5).plus_wrap(mix).plus_wrap(s.e).plus_wrap(constant).plus_wrap(word)
 	{ a: next, b: s.a, c: rotate_left(s.b, 30), d: s.c, e: s.d }
 }

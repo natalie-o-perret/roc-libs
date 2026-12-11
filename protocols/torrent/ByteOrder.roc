@@ -6,12 +6,10 @@ ByteOrder :: [].{
 		([], _) => Before
 		(_, []) => After
 		([left_byte, .. as left_rest], [right_byte, .. as right_rest]) =>
-			if (left_byte < right_byte)
-				Before
-			else if (left_byte > right_byte)
-				After
-			else
-				compare(left_rest, right_rest)
+			match left_byte.order_relative_to(right_byte) {
+				Same => compare(left_rest, right_rest)
+				order => order
+			}
 	}
 }
 
