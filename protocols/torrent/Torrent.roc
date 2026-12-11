@@ -2,6 +2,7 @@
 import Announce
 import Bitfield
 import Handshake
+import Piece
 import Wire
 import Value
 import Decode
@@ -50,15 +51,11 @@ Torrent :: [].{
 	info_hash_hex : MetaInfo -> Str
 	info_hash_hex = |meta| Sha1.to_hex(meta.info_hash)
 
-	## Which pieces a peer has: `.contains(i)`, `.set(i)`, `.count()`, and
-	## `.bytes` for the wire.
+	## Which pieces a peer has: `.contains(i)`, `.set(i)`, `.count()`, `.bytes`.
+	## `bitfield(n)` has all n pieces missing, `read_bitfield` checks a peer's.
 	Bitfield : Bitfield
-
-	## A bitfield with all `pieces` missing.
 	bitfield : U64 -> Bitfield
 	bitfield = Bitfield.empty
-
-	## A peer's bitfield message, checked against the torrent's piece count.
 	read_bitfield : List(U8), U64 -> Try(Bitfield, [WrongLength({ got : U64, want : U64 }), SpareBitsSet])
 	read_bitfield = Bitfield.from_bytes
 
@@ -90,6 +87,11 @@ Torrent :: [].{
 	AnnounceReply : TrackerReply.Reply
 	read_announce : List(U8) -> Try(AnnounceReply, TrackerReply.Err)
 	read_announce = TrackerReply.read
+
+	## A piece being downloaded: `.next_request()`, `.store(begin, data)`, `.verify()`.
+	Piece : Piece
+	piece : U32, List(U8), U64 -> Piece
+	piece = Piece.new
 }
 
 expect Torrent.decode(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee")).map_ok(Torrent.encode) == Ok(Str.to_utf8("d4:infod6:lengthi3e4:name1:aee"))
