@@ -49,6 +49,31 @@ Nicknames and comparisons use RFC 1459 ASCII rules. Server-advertised nickname
 limits and CASEMAPPING are not negotiated yet. CAP, SASL, reconnect policy and
 socket buffering remain outside this initial client session.
 
+### Server session
+
+`Irc.Server` handles one downstream registration and dispatches validated
+commands. It is not a standalone ircd, and does not own users or channels.
+
+Start with `Irc.Server.start("bouncer.local")`, then call `receive(state, line)`.
+Each result contains the next `state`, local `send` lines, `forward` lines for
+the application, and `auth`: either `NoAuth` or `Verify(password)`.
+Verify credentials outside the session and call `authorise(state, accepted)`.
+Never log the `Verify` payload. No password is retained in session state.
+The host must use a secure transport and an appropriate credential verifier.
+
+Welcome requires successful authentication, NICK, USER and completion of any
+CAP negotiation. This initial session advertises no capabilities and NAKs requests.
+PING stays local. QUIT closes only this session, without forwarding upstream.
+Client prefixes are rejected and tags are stripped from forwarded commands.
+Nick uniqueness, routing, channel permissions, registration deadlines and rate
+limits belong to the embedding application, not this single-session helper.
+
+Run the Roc-only client/server test over ephemeral loopback TCP sockets:
+
+```sh
+roc protocols/irc/tests/sessions.roc
+```
+
 ### Modes
 
 ```roc

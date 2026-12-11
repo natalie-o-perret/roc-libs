@@ -9,6 +9,7 @@ import Modes
 import Sasl
 import Xdcc
 import Client
+import Server
 
 Irc :: [].{
 
@@ -55,6 +56,9 @@ Irc :: [].{
 
 	## Pure registration, keepalive and nickname tracking. Transport stays outside.
 	Client : Client
+
+	## Authenticated downstream registration and local command dispatch.
+	Server : Server
 }
 
 expect Irc.parse("@msgid=abc :nick!u@h privmsg #roc :hi there").map_ok(Irc.format) == Ok("@msgid=abc :nick!u@h PRIVMSG #roc :hi there")
