@@ -30,6 +30,22 @@ Paths, handles and extension data are binary strings, not lossy UTF-8 text.
 Status messages and language tags require valid UTF-8, and unknown status codes
 are preserved. Truncated or trailing status fields are rejected.
 
+## File attributes
+
+```roc
+attrs = { ..Sftp.Attributes.empty, size: Present(0), permissions: Present(420) }
+bytes = Sftp.Attributes.encode(attrs)?
+(decoded, rest) = Sftp.Attributes.decode(bytes)?
+reply = Sftp.Attributes.packet(7, attrs)?
+{ id, attrs: returned } = Sftp.Attributes.read_packet(reply)?
+```
+
+`size`, `owner` (`uid`, `gid`), `permissions`, `times` (`atime`, `mtime`) and
+`extended` use `Absent` / `Present(value)`, so zero is never confused with an
+unspecified field. Both timestamps share flag `0x08`, with access time first.
+Times are unsigned seconds since the Unix epoch. Unknown flag bits are rejected.
+Binary extension pairs and the presence of an empty extension list are retained.
+
 ## Interoperability test
 
 ```sh
