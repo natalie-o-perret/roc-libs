@@ -74,6 +74,47 @@ Run the Roc-only client/server test over ephemeral loopback TCP sockets:
 roc protocols/irc/tests/sessions.roc
 ```
 
+### Bouncer core
+
+`Irc.Bouncer` combines both sessions for one account, one upstream network and
+at most one downstream connection. It is a pure core, not a standalone daemon.
+
+```roc
+started = Irc.Bouncer.start({ nick: "nick", user: "user", real_name: "Name" }, "bouncer.local", 100)?
+# Write started.upstream to the upstream connection, adding CRLF.
+welcomed = Irc.Bouncer.upstream(started.state, ":server 001 nick :Welcome")?
+attached = Irc.Bouncer.attach(welcomed.state)?
+# Feed client lines to Bouncer.downstream. Verify its auth request externally,
+# then call Bouncer.authorise(state, accepted).
+```
+
+Outputs contain the next `state`, `upstream` and `downstream` lines without CRLF,
+an `auth` request, and `close` for the downstream transport. Apply outputs in
+order. On a write failure, drop that connection rather than retrying a possibly
+partial line. Call `detach` for downstream EOF, `disconnect` for upstream EOF.
+Keep servicing the upstream even while detached, including PING/PONG.
+
+Only successful downstream registration receives live traffic or replay.
+The upstream nickname is authoritative. QUIT detaches the client without
+quitting upstream. Incoming PRIVMSG/NOTICE history has one global message-count
+bound, including private messages. Zero disables history. Reattachment replays
+recent messages, so messages already seen can repeat. Outgoing messages are only
+recorded if the upstream echoes them. There is no durable storage or delivery cursor.
+
+Confirmed self JOIN/PART/KICK events track joined channels using RFC 1459 case
+mapping. Reattachment restores self JOINs and requests fresh NAMES and TOPIC
+from upstream rather than maintaining a potentially stale member/mode cache.
+No capabilities are advertised downstream, and tags are stripped in both directions.
+
+The same Roc loopback harness exercises two sequential authenticated attachments,
+offline history eviction, NAMES/TOPIC refresh, relay, local QUIT, persistent
+upstream keepalive and rejected credentials. CI runs it without external peers.
+
+The embedding application still owns TCP/TLS, credential verification, connection
+deadlines, rate limits and reconnect policy. The pinned basic-cli platform has
+TCP connect/listen but no raw TLS transport. This is not yet a production bouncer,
+full ircd, multi-user/multi-network service or IRCv3 CAP/SASL implementation.
+
 ### Modes
 
 ```roc
