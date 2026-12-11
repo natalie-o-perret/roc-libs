@@ -8,6 +8,7 @@ import Line
 import Modes
 import Sasl
 import Xdcc
+import Client
 
 Irc :: [].{
 
@@ -51,6 +52,9 @@ Irc :: [].{
 
 	## `Irc.Xdcc.parse_pack(line)` for bot pack lists, `format_size`, `request(number)`.
 	Xdcc : Xdcc
+
+	## Pure registration, keepalive and nickname tracking. Transport stays outside.
+	Client : Client
 }
 
 expect Irc.parse("@msgid=abc :nick!u@h privmsg #roc :hi there").map_ok(Irc.format) == Ok("@msgid=abc :nick!u@h PRIVMSG #roc :hi there")

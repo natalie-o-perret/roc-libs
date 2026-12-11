@@ -26,6 +26,29 @@ Commands are uppercased on parse, tag values are unescaped, and a trailing CR/LF
 `format` writes server tags before client-only `+` tags, and adds the `:` to the last param only when it needs one.
 `Irc.input_too_long` checks a received line against the 4094-byte tag and 510-byte message limits.
 
+### Client session
+
+`Irc.Client` is a pure session, not a TCP client:
+
+```roc
+session = Irc.Client.start({ nick: "nick", user: "user", real_name: "Real Name" })?
+# session.send: NICK and USER lines, without CRLF
+next = Irc.Client.receive(session.state, ":server 001 nick :Welcome")?
+Irc.Client.send(next.state, "JOIN", ["#roc"])?
+```
+
+The caller opens the transport, writes `send` lines in order with CRLF, and feeds
+complete received lines to `receive`. PING replies work during registration too.
+Welcome numerics supply the accepted nickname, self NICK messages update it,
+and ERROR closes the session. Call `disconnect` on transport EOF or failure.
+Do not reuse a session after a failed write, which may have sent a partial line.
+
+Session boundaries reject CR/LF/NUL injection, malformed commands, more than 15
+parameters and oversized lines. The older `Irc.parse` stays permissive.
+Nicknames and comparisons use RFC 1459 ASCII rules. Server-advertised nickname
+limits and CASEMAPPING are not negotiated yet. CAP, SASL, reconnect policy and
+socket buffering remain outside this initial client session.
+
 ### Modes
 
 ```roc
