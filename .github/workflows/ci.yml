@@ -68,3 +68,19 @@ jobs:
         run: |
           roc test protocols/sftp/tests/interop.roc
           roc protocols/sftp/tests/interop.roc -- /usr/lib/openssh/sftp-server
+
+  irc-sessions:
+    name: IRC session loopback
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: roc-lang/setup-roc@19c9da4f0158ca74c4ac27d8999c17b5c2739cbf  # main, 2026-11-25
+        with:
+          version: 0.1.0
+      - name: Check sessions over local TCP
+        run: |
+          roc check protocols/irc/tests/sessions.roc
+          roc test protocols/irc/tests/sessions.roc
+          roc protocols/irc/tests/sessions.roc
