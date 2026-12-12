@@ -34,7 +34,9 @@ collect = |bytes, current, out, number, version, state| match bytes {
 			_ => False
 		}
 		bad = (byte < 32 and byte != '\t') or (json_only and !(version == V1_2 and quoted))
-		_ = (if (!bad) Ok({}) else Err(InvalidYaml(number)))?
+		if bad {
+			return Err(InvalidYaml(number))
+		}
 		collect(rest, current.append(byte), out, number, version, advance(state, byte, current))
 	}
 }
@@ -42,7 +44,9 @@ collect = |bytes, current, out, number, version, state| match bytes {
 add : List(U8), List(YamlLex.Line), U64 -> Try(List(YamlLex.Line), YamlLex.Err)
 add = |bytes, out, number| {
 	indent = indentation(bytes, 0)
-	_ = (if (bytes.get(indent) == Ok('\t')) Err(InvalidYaml(number)) else Ok({}))?
+	if bytes.get(indent) == Ok('\t') {
+		return Err(InvalidYaml(number))
+	}
 	content = YamlLex.comment(Str.from_utf8_lossy(bytes.drop_first(indent)))
 	if (content == "") Ok(out) else Ok(out.append({ indent, text: content, number }))
 }

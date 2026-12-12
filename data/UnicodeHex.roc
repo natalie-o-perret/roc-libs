@@ -2,7 +2,9 @@
 UnicodeHex :: [].{
 	read : List(U8) -> Try(Str, [InvalidEscape])
 	read = |digits| {
-		_ = (if ([2, 4, 8].contains(digits.len())) Ok({}) else Err(InvalidEscape))?
+		if ![2, 4, 8].contains(digits.len()) {
+			return Err(InvalidEscape)
+		}
 		code = digits.fold_try(
 			0.U32,
 			|value, byte| {

@@ -31,9 +31,9 @@ YamlSexagesimal :: [].{
 			Absent => True
 			Present(value) => Str.to_utf8(value).all(|byte| digit(byte) or byte == '_')
 		}
-		_ = if !first_ok or !fraction_ok or !rest.all(component) {
+		if !first_ok or !fraction_ok or !rest.all(component) {
 			return Ok(String(token))
-		} else {}
+		}
 		start = U64.from_str(Str.from_utf8_lossy(first_bytes.keep_if(|byte| byte != '_'))) ? |_| UnsupportedYaml(line)
 		value = rest.fold_try(
 			start,

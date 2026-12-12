@@ -28,9 +28,15 @@ escape = |bytes, pos, line| {
 	byte = bytes.get(pos) ? |_| UnsupportedYaml(line)
 	match byte {
 		'x' | 'u' | 'U' => {
-			count = if (byte == 'x') 2 else if (byte == 'u') 4 else 8
+			count = match byte {
+				'x' => 2
+				'u' => 4
+				_ => 8
+			}
 			digits = bytes.sublist({ start: pos + 1, len: count })
-			_ = (if (digits.len() == count) Ok({}) else Err(InvalidYaml(line)))?
+			if digits.len() != count {
+				return Err(InvalidYaml(line))
+			}
 			text = UnicodeHex.read(digits) ? |_| InvalidYaml(line)
 			Ok((text, pos + 1 + count))
 		}
