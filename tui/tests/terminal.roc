@@ -5,6 +5,8 @@ app [main!] {
 import pf.Cmd
 import pf.Duration
 import pf.Stdout
+import TerminalPeer
+import Navigation
 
 ## util-linux script supplies a local PTY. No remote terminal or network is used.
 main! = |_args| {
@@ -22,7 +24,7 @@ main! = |_args| {
 	_ = result?
 	_ = finished?
 	_ = closed?
-	Stdout.line!("TUI PTY passed: colours, gradient, solid table, keyboard editing, mouse selection, hover, cursor placement, wheel scrolling and terminal restoration.")
+	Stdout.line!("TUI PTY passed: solid tables, four arrow keys, double-click editing, right-click actions, mouse scrolling and terminal restoration.")
 }
 
 exercise! : Cmd.Child => Try({}, _)
@@ -36,6 +38,10 @@ exercise! = |child| {
 	_ = child.write_bytes!([27], Duration.seconds(2))?
 	_ = until!(child, "\u(001b)[12;5H\u(001b)[?25h", [])?
 	_ = child.write_bytes!(Str.to_utf8("[D"), Duration.seconds(2))?
+	_ = until!(child, "\u(001b)[12;4H\u(001b)[?25h", [])?
+	_ = child.write_bytes!(Str.to_utf8("\u(001b)[C"), Duration.seconds(2))?
+	_ = until!(child, "\u(001b)[12;5H\u(001b)[?25h", [])?
+	_ = child.write_bytes!(Str.to_utf8("\u(001b)[D"), Duration.seconds(2))?
 	_ = until!(child, "\u(001b)[12;4H\u(001b)[?25h", [])?
 	_ = child.write_bytes!(Str.to_utf8("b\r"), Duration.seconds(2))?
 	_ = until!(child, "\u(001b)[0;32;49mabc", [])?
@@ -55,22 +61,11 @@ exercise! = |child| {
 	_ = until!(child, "\u(001b)[0;32;49mabc", [])?
 	_ = child.write_bytes!(Str.to_utf8("\u(001b)[<65;4;6M"), Duration.seconds(2))?
 	_ = until!(child, "\u(001b)[0;32;49mxZy", [])?
+	_ = Navigation.run!(child).map_err(|error| NavigationFailed(Str.inspect(error)))?
 	_ = child.write_bytes!([3], Duration.seconds(2))?
 	output = until!(child, "TTY_RESTORED", [])?
 	if (output.contains("\u(001b)[?1003l\u(001b)[?1006l\u(001b)[0m\u(001b)[?25h\u(001b)[?1049l")) Ok({}) else Err(MissingScreenCleanup)
 }
 
 until! : Cmd.Child, Str, List(U8) => Try(Str, _)
-until! = |child, marker, buffer| {
-	text = Str.from_utf8_lossy(buffer)
-	if (text.contains(marker)) Ok(text) else {
-		_ = (if (buffer.len() < 65536) Ok({}) else Err(OutputLimit))?
-		chunk = match child.read!(Duration.seconds(3))? {
-			Stdout(bytes) => bytes
-			Stderr(_) => {
-				return Err(UnexpectedStderr)
-			}
-		}
-		until!(child, marker, buffer.concat(chunk))
-	}
-}
+until! = TerminalPeer.until!

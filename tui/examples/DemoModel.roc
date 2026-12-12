@@ -1,55 +1,91 @@
 import tui.Tui
+import DemoState
+import DemoMouse
 
 DemoModel :: [].{
-	State : { input : Tui.Editor.State, history : List(Str), done : Bool, scroll : U64, selected : [NoSelection, Selected(U64)], pointer : [NoPointer, At(U64, U64)] }
+	State : DemoState.State
 	empty : State
-	empty = { input: Tui.Editor.empty, history: [], done: False, scroll: 0, selected: NoSelection, pointer: NoPointer }
-	update : State, Tui.Keys.Key -> State
-	update = |state, key| if (state.done) state else match key {
-		Interrupt => { ..state, done: True }
-		Enter => { ..state, input: Tui.Editor.empty, history: if (state.input.text == "") state.history else state.history.append(state.input.text).take_last(100), scroll: 0, selected: NoSelection }
-		Mouse(event) => mouse(state, event)
-		_ => { ..state, input: Tui.Editor.update(state.input, key) }
-	}
+	empty = DemoState.empty
 	window : State -> { start : U64, rows : List(Str) }
-	window = |state| {
-		end = state.history.len() - state.scroll.min(state.history.len().minus_saturated(4))
-		start = end.minus_saturated(4)
-		{ start, rows: state.history.sublist({ start, len: end - start }) }
+	window = DemoState.window
+	update : State, Tui.Keys.Key, U64 -> State
+	update = |state, key, now| match (state.done, key) {
+		(True, _) => state
+		(False, Mouse(event)) => DemoMouse.receive(state, event, now)
+		_ => keyboard({ ..state, clicks: Tui.Clicks.empty }, key)
 	}
 }
 
-mouse : DemoModel.State, Tui.Mouse.Event -> DemoModel.State
-mouse = |state, event| {
-	pointed = { ..state, pointer: At(event.x, event.y) }
-	limit = state.history.len().minus_saturated(4)
-	if event.x >= 60 or event.y >= 12 {
-		return pointed
+keyboard : DemoModel.State, Tui.Keys.Key -> DemoModel.State
+keyboard = |state, key| match (state.menu, key) {
+	(Menu(_), Escape) => { ..state, menu: NoMenu }
+	(Menu(_), Tab) => { ..state, menu: NoMenu }
+	(Menu(menu), Up) | (Menu(menu), Left) => { ..state, menu: Menu({ ..menu, choice: Edit }) }
+	(Menu(menu), Down) | (Menu(menu), Right) => { ..state, menu: Menu({ ..menu, choice: Cancel }) }
+	(Menu(menu), Enter) => activate(state, menu.row, menu.choice)
+	(_, Interrupt) => { ..state, done: True }
+	(_, Up) => navigate(state, Up)
+	(_, Down) => navigate(state, Down)
+	(_, Enter) => submit(state)
+	(_, Tab) => open_actions(state)
+	_ => { ..state, input: Tui.Editor.update(state.input, key), menu: NoMenu }
+}
+
+open_actions : DemoModel.State -> DemoModel.State
+open_actions = |state| match state.selected {
+	NoSelection => state
+	Selected(row) => { ..state, menu: Menu({ row, choice: Edit }) }
+}
+
+activate : DemoModel.State, U64, [Edit, Cancel] -> DemoModel.State
+activate = |state, row, choice| match choice {
+	Edit => DemoState.edit(state, row)
+	Cancel => { ..state, menu: NoMenu }
+}
+
+submit : DemoModel.State -> DemoModel.State
+submit = |state| {
+	history = match state.input.text {
+		"" => state.history
+		text => state.history.append(text).take_last(100)
 	}
-	if event.button == Primary and event.action != Release and event.y == 11 and event.x >= 2 {
-		return { ..pointed, input: Tui.Editor.click(state.input, 58, event.x - 2) }
-	}
-	if event.action != Press {
-		return pointed
-	}
-	match event.button {
-		WheelUp if event.y >= 2 and event.y < 10 => { ..pointed, scroll: (state.scroll.min(limit) + 1).min(limit) }
-		WheelDown if event.y >= 2 and event.y < 10 => { ..pointed, scroll: state.scroll.minus_saturated(1) }
-		Primary if event.x > 0 and event.x < 59 and event.y >= 5 and event.y < 9 => {
-			index = DemoModel.window(state).start + event.y - 5
-			{ ..pointed, selected: if (index < state.history.len()) Selected(index) else NoSelection }
+	{ ..state, input: Tui.Editor.empty, history, scroll: 0, selected: NoSelection }
+}
+
+navigate : DemoModel.State, [Up, Down] -> DemoModel.State
+navigate = |state, direction| match state.history.len() {
+	0 => state
+	count => {
+		view = DemoState.window(state)
+		index = match (state.selected, direction) {
+			(NoSelection, Up) => view.start + view.rows.len() - 1
+			(NoSelection, Down) => view.start
+			(Selected(at), Up) => at.min(count - 1).minus_saturated(1)
+			(Selected(at), Down) => (at.min(count - 1) + 1).min(count - 1)
 		}
-		_ => pointed
+		start = match index {
+			at if at < view.start => at
+			at if at >= view.start + 4 => at - 3
+			_ => view.start
+		}
+		limit = count.minus_saturated(4)
+		{ ..state, selected: Selected(index), scroll: limit - start.min(limit) }
 	}
 }
-
-click = { x: 3, y: 5, button: Primary, action: Press, shift: False, alt: False, ctrl: False }
 
 history = { ..DemoModel.empty, history: ["a", "b", "c", "d", "e"] }
-expect mouse(history, click).selected == Selected(1)
-expect mouse(history, { ..click, button: WheelUp }).scroll == 1
-expect DemoModel.window(mouse(history, { ..click, button: WheelUp })).rows == ["a", "b", "c", "d"]
-expect mouse({ ..history, scroll: 1 }, { ..click, button: WheelDown }).scroll == 0
-expect mouse({ ..DemoModel.empty, input: { text: "abc", cursor: 3 } }, { ..click, y: 11 }).input.cursor == 1
-expect mouse(history, { ..click, x: U64.highest }).selected == NoSelection
-expect mouse(history, { ..click, action: Move }).pointer == At(3, 5)
+
+menu = { ..history, menu: Menu({ row: 1, choice: Edit }) }
+expect DemoModel.update(DemoModel.empty, Up, 0) == DemoModel.empty
+expect DemoModel.update(history, Up, 0).selected == Selected(4)
+expect DemoModel.update(history, Down, 0).selected == Selected(1)
+expect DemoModel.update({ ..history, selected: Selected(1) }, Up, 0).scroll == 1
+expect DemoModel.update({ ..history, selected: Selected(3), scroll: 1 }, Down, 0).scroll == 0
+expect List.repeat(Up, 100).fold(history, |state, key| DemoModel.update(state, key, 0)).selected == Selected(0)
+expect List.repeat(Down, 100).fold(history, |state, key| DemoModel.update(state, key, 0)).selected == Selected(4)
+expect DemoModel.update({ ..history, input: { text: "abc", cursor: 1 } }, Left, 0).input.cursor == 0
+expect DemoModel.update({ ..history, input: { text: "abc", cursor: 1 } }, Right, 0).input.cursor == 2
+expect DemoModel.update(menu, Enter, 0).input.text == "b"
+expect DemoModel.update(DemoModel.update(menu, Right, 0), Enter, 0).menu == NoMenu
+expect DemoModel.update(DemoModel.update(menu, Down, 0), Enter, 0).input.text == ""
+expect DemoModel.update({ ..history, selected: Selected(1) }, Tab, 0).menu == Menu({ row: 1, choice: Edit })

@@ -6,6 +6,7 @@ app [main!] {
 import pf.Stdin
 import pf.Stdout
 import pf.Tty
+import pf.Monotonic
 import tui.Tui
 import Demo
 
@@ -21,11 +22,11 @@ main! = |_args| {
 
 run! = || {
 	_ = Stdout.write!(Tui.Screen.enter.concat(Tui.Mouse.enable))?
-	loop!(Demo.empty, Tui.Keys.empty, First)
+	loop!(Demo.empty, Tui.Keys.empty, First, Monotonic.now!())
 }
 
-loop! : Demo.State, Tui.Keys.State, [First, After(Tui.Screen.Frame)] => Try({}, _)
-loop! = |state, keys, previous| {
+loop! : Demo.State, Tui.Keys.State, [First, After(Tui.Screen.Frame)], Monotonic => Try({}, _)
+loop! = |state, keys, previous, started| {
 	next = Demo.frame(state)?
 	_ = Stdout.write!(Tui.Screen.render(previous, next))?
 	match Stdin.bytes!() {
@@ -34,8 +35,9 @@ loop! = |state, keys, previous| {
 		Err(err) => Err(err)
 		Ok(bytes) => {
 			decoded = Tui.Keys.feed(keys, bytes)
-			updated = decoded.keys.fold(state, Demo.update)
-			if (updated.done) Ok({}) else loop!(updated, decoded.state, After(next))
+			now = started.elapsed!().to_millis()
+			updated = decoded.keys.fold(state, |model, key| Demo.update(model, key, now))
+			if (updated.done) Ok({}) else loop!(updated, decoded.state, After(next), started)
 		}
 	}
 }
