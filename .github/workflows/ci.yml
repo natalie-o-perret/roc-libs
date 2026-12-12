@@ -88,7 +88,10 @@ jobs:
           roc check protocols/irc/apps/server.roc
           roc test protocols/irc/apps/client.roc
           roc test protocols/irc/apps/server.roc
+          roc check protocols/irc/apps/bouncer.roc
+          roc test protocols/irc/apps/bouncer.roc
           roc build protocols/irc/apps/server.roc --output=irc-server
           roc build protocols/irc/apps/client.roc --output=irc-client
+          roc build protocols/irc/apps/bouncer.roc --output=irc-bouncer
           roc check protocols/irc/tests/apps.roc
-          roc protocols/irc/tests/apps.roc -- ./irc-server ./irc-client
+          roc protocols/irc/tests/apps.roc -- ./irc-server ./irc-client ./irc-bouncer

@@ -8,22 +8,23 @@ import pf.Duration
 import pf.OsStr
 import pf.Stdout
 import AppsPeer
+import BouncerApps
 
 main! = |args| match args {
 	[marker, .. as rest] if marker == OsStr.from_str("--") => main!(rest)
-	[server, client] => {
+	[server, client, bouncer] => {
 		child = AppsPeer.start!(server, ["0"])?
-		result = run!(child, client)
+		result = run!(child, client, bouncer)
 		closed = child.close!()
 		_ = result?
 		_ = closed?
-		Stdout.line!("IRC executables passed: two-client chat, nickname collision, refused credentials, CLI client and disconnect cleanup.")
+		Stdout.line!("IRC executables passed: client/server chat, authentication, deadlines, bouncer reattachment, offline replay and persistent upstream.")
 	}
-	_ => Err(Usage("apps <server-binary> <client-binary>"))
+	_ => Err(Usage("apps <server-binary> <client-binary> <bouncer-binary>"))
 }
 
-run! : Cmd.Child, OsStr => Try({}, _)
-run! = |child, client| {
+run! : Cmd.Child, OsStr, OsStr => Try({}, _)
+run! = |child, client, bouncer| {
 	port = AppsPeer.port!(child)?
 	alice = AppsPeer.login!(port, "alice")?
 	_ = AppsPeer.join!(alice)?
@@ -58,5 +59,6 @@ run! = |child, client| {
 	_ = AppsPeer.check(alice.read_line!()? == ":cli!roc@localhost QUIT Disconnected", "CLI quit")?
 	timed = AppsPeer.connect!(port)?
 	_ = AppsPeer.check(timed.with_timeout(Duration.seconds(12)).read_line!() == Err(EndOfInput), "registration deadline closes socket")?
+	_ = BouncerApps.run!(bouncer, port, alice)?
 	Ok({})
 }
