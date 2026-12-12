@@ -40,15 +40,21 @@ table = |bytes, pos, depth, version, out, assigned| match bytes.get(pos) {
 	_ => {
 		(keys, after_key) = TomlLex.key(bytes, pos, [], version)?
 		value_depth = depth + keys.len() - 1
-		_ = (if (value_depth <= 128) Ok({}) else Err(TooDeep))?
-		_ = (if (assigned.any(|parent| TomlTree.prefix(parent, keys)) or bytes.get(after_key) != Ok('=')) Err(InvalidToml(after_key)) else Ok({}))?
+		if value_depth > 128 {
+			return Err(TooDeep)
+		}
+		if assigned.any(|parent| TomlTree.prefix(parent, keys)) or bytes.get(after_key) != Ok('=') {
+			return Err(InvalidToml(after_key))
+		}
 		(value, next) = TomlValues.read(bytes, TomlLex.horizontal(bytes, after_key + 1), value_depth, version)?
 		updated = TomlTree.put(out, keys, value, False, pos)?
 		after = table_space(bytes, next, version)?
 		match bytes.get(after) {
 			Ok(',') => {
 				following = table_space(bytes, after + 1, version)?
-				_ = (if (version == V1_0 and bytes.get(following) == Ok('}')) Err(InvalidToml(following)) else Ok({}))?
+				if version == V1_0 and bytes.get(following) == Ok('}') {
+					return Err(InvalidToml(following))
+				}
 				table(bytes, following, depth, version, updated, assigned.append(keys))
 			}
 			Ok('}') => Ok((Object(updated), after + 1))

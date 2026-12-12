@@ -6,7 +6,17 @@ TomlLex :: [].{
 	Version : TomlStrings.Version
 	Err : TomlStrings.Err
 	quoted : Str -> Str
-	quoted = |text| Str.from_utf8_lossy(Str.to_utf8(JsonStrings.quote(text)).fold([], |out, byte| if (byte == 127) out.concat(Str.to_utf8("\\u007f")) else out.append(byte)))
+	quoted = |text| {
+		bytes = Str.to_utf8(JsonStrings.quote(text))
+		escaped = bytes.fold(
+			[],
+			|out, byte| match byte {
+				127 => out.concat(Str.to_utf8("\\u007f"))
+				_ => out.append(byte)
+			},
+		)
+		Str.from_utf8_lossy(escaped)
+	}
 	horizontal : List(U8), U64 -> U64
 	horizontal = |bytes, pos| match bytes.get(pos) {
 		Ok(' ') | Ok('\t') => horizontal(bytes, pos + 1)
@@ -23,16 +33,26 @@ TomlLex :: [].{
 
 	key : List(U8), U64, List(Str), Version -> Try((List(Str), U64), Err)
 	key = |bytes, pos, parts, version| {
-		_ = (if (parts.len() < 128) Ok({}) else Err(TooDeep))?
+		if parts.len() >= 128 {
+			return Err(TooDeep)
+		}
 		(name, next) = match bytes.get(pos) {
 			Ok('"') | Ok('\'') => TomlStrings.read(bytes, pos, version)
 			_ => {
 				end = bare_end(bytes, pos)
-				if (end == pos) Err(InvalidToml(pos)) else Ok((Str.from_utf8_lossy(bytes.sublist({ start: pos, len: end - pos })), end))
+				if end == pos {
+					return Err(InvalidToml(pos))
+				}
+				bare = Str.from_utf8_lossy(bytes.sublist({ start: pos, len: end - pos }))
+				Ok((bare, end))
 			}
 		}?
 		after = horizontal(bytes, next)
-		if (bytes.get(after) == Ok('.')) key(bytes, horizontal(bytes, after + 1), parts.append(name), version) else Ok((parts.append(name), after))
+		updated = parts.append(name)
+		if bytes.get(after) == Ok('.') {
+			return key(bytes, horizontal(bytes, after + 1), updated, version)
+		}
+		Ok((updated, after))
 	}
 
 	string : List(U8), U64 -> Try((Str, U64), Err)
