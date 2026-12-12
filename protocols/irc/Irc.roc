@@ -12,6 +12,7 @@ import Client
 import Server
 import Bouncer
 import Room
+import ServerSessions
 
 Irc :: [].{
 
@@ -67,6 +68,9 @@ Irc :: [].{
 
 	## One local shared channel with at most 12 registered users.
 	Room : Room
+
+	## Account-owned logical sessions, separate from transport connections.
+	ServerSessions : ServerSessions
 }
 
 expect Irc.parse("@msgid=abc :nick!u@h privmsg #roc :hi there").map_ok(Irc.format) == Ok("@msgid=abc :nick!u@h PRIVMSG #roc :hi there")
