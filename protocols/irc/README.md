@@ -157,12 +157,28 @@ waits for EOF after QUIT. Without QUIT it receives until disconnect or Ctrl-C.
 Output quotes and escapes received lines rather than executing terminal control
 characters. This is a scriptable client, not an interactive chat UI.
 
-The executable test builds both programs and launches them from Roc:
+The bouncer keeps one upstream session alive and accepts one downstream at a
+time, with the same registration/idle bounds and a 100-message recent history.
+It uses the same local token upstream and downstream. Start it beside the local
+server, then connect a client to its listening port:
+
+```sh
+roc protocols/irc/apps/bouncer.roc -- 6668 6667 persistent
+roc protocols/irc/apps/client.roc -- 6668 frontend 'JOIN #roc'
+```
+
+QUIT closes only the downstream connection. Reattachment authenticates again,
+restores joined channels and replays recent incoming messages. Killing the
+bouncer loses its in-memory state. Upstream failure exits the application,
+there is no automatic reconnect or durable storage.
+
+The executable test builds all three programs and launches them from Roc:
 
 ```sh
 roc build protocols/irc/apps/server.roc --output=irc-server
 roc build protocols/irc/apps/client.roc --output=irc-client
-roc protocols/irc/tests/apps.roc -- ./irc-server ./irc-client
+roc build protocols/irc/apps/bouncer.roc --output=irc-bouncer
+roc protocols/irc/tests/apps.roc -- ./irc-server ./irc-client ./irc-bouncer
 ```
 
 ### Modes
