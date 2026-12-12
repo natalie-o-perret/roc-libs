@@ -157,6 +157,16 @@ waits for EOF after QUIT. Without QUIT it receives until disconnect or Ctrl-C.
 Output quotes and escapes received lines rather than executing terminal control
 characters. This is a scriptable client, not an interactive chat UI.
 
+For separate accounts, set `IRC_ACCOUNTS` on the server to newline-separated
+`name=token` entries, and set `IRC_PASSWORD=name:token` on each client.
+Names use lowercase ASCII letters, digits, `_` and `-`, at most 32 bytes.
+Tokens must be distinct, 16-128 bytes, with `name:token` fitting 128 bytes.
+At most 12 accounts and one connection per account are allowed.
+Unknown accounts, wrong tokens and duplicate account logins get the same refusal.
+An invalid `IRC_ACCOUNTS` fails startup, it never falls back to the shared token.
+Without that variable the original shared `IRC_PASSWORD` mode is unchanged.
+These are still plaintext local development credentials, not password hashes.
+
 The bouncer keeps one upstream session alive and accepts one downstream at a
 time, with the same registration/idle bounds and a 100-message recent history.
 It uses the same local token upstream and downstream. Start it beside the local
