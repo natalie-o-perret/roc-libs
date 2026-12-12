@@ -46,6 +46,6 @@ send! = |connection, state, commands| match commands {
 		_ = (if (msg.prefix == NoPrefix and msg.tags.is_empty()) Ok({}) else Err(InvalidCommand))?
 		line = Irc.Client.send(state, msg.command, msg.params)?
 		_ = Net.write!(connection, [line])?
-		if (msg.command == "QUIT") Ok({}) else send!(connection, state, rest)
+		if (["QUIT", "LOGOUT"].contains(msg.command)) Ok({}) else send!(connection, state, rest)
 	}
 }
