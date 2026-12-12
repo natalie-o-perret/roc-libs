@@ -84,3 +84,11 @@ jobs:
           roc check protocols/irc/tests/sessions.roc
           roc test protocols/irc/tests/sessions.roc
           roc protocols/irc/tests/sessions.roc
+          roc check protocols/irc/apps/client.roc
+          roc check protocols/irc/apps/server.roc
+          roc test protocols/irc/apps/client.roc
+          roc test protocols/irc/apps/server.roc
+          roc build protocols/irc/apps/server.roc --output=irc-server
+          roc build protocols/irc/apps/client.roc --output=irc-client
+          roc check protocols/irc/tests/apps.roc
+          roc protocols/irc/tests/apps.roc -- ./irc-server ./irc-client

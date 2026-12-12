@@ -128,6 +128,43 @@ JOIN/PART, channel PRIVMSG/NOTICE, NAMES, a fixed TOPIC and unique NICK changes
 are supported. There are no private messages, channel modes, operators or
 server links. The bounds keep a whole NAMES reply within one IRC line.
 
+### basic-cli applications
+
+The executable shells in `apps/` use the same pinned basic-cli platform as the
+harness. All connections and listeners are hardcoded to `127.0.0.1`. These are
+plaintext local development tools, not Internet-facing IRC services.
+
+Set `IRC_PASSWORD` to a private random token of 16-128 UTF-8 bytes in each
+terminal. It is a shared local token, not a stored password hash. The public
+fixture below is for a disposable local check only:
+
+```sh
+export IRC_PASSWORD=local-test-token
+roc protocols/irc/apps/server.roc -- 6667
+# In another terminal, with the same environment:
+roc protocols/irc/apps/client.roc -- 6667 alice 'JOIN #roc'
+# In a third terminal:
+roc protocols/irc/apps/client.roc -- 6667 bob 'JOIN #roc' 'PRIVMSG #roc :hello alice' QUIT
+```
+
+The server prints `LISTEN <port>`. Port zero selects a free loopback port.
+It caps all accepted connections at 12, registration at 10 seconds, and idle
+sessions at 60 seconds with a PING after 30 seconds. Failed peers are removed
+without terminating the other sessions. Transport writes have a 2-second bound.
+
+The client sends its command arguments after welcome, handles PING/PONG and
+waits for EOF after QUIT. Without QUIT it receives until disconnect or Ctrl-C.
+Output quotes and escapes received lines rather than executing terminal control
+characters. This is a scriptable client, not an interactive chat UI.
+
+The executable test builds both programs and launches them from Roc:
+
+```sh
+roc build protocols/irc/apps/server.roc --output=irc-server
+roc build protocols/irc/apps/client.roc --output=irc-client
+roc protocols/irc/tests/apps.roc -- ./irc-server ./irc-client
+```
+
 ### Modes
 
 ```roc
