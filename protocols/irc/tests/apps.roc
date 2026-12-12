@@ -60,7 +60,11 @@ run! = |child, client, bouncer| {
 	_ = AppsPeer.check(alice.read_line!()? == ":robert!roc@localhost QUIT Disconnected", "disconnect cleanup")?
 	closed = bob.read_line!()
 	_ = AppsPeer.check(closed == Err(EndOfInput), "QUIT closes socket: ${Str.inspect(closed)}")?
-	output = Cmd.new(client).args([OsStr.from_str(port.to_str()), "cli", "JOIN #roc", "PRIVMSG #roc :from cli", "QUIT"]).env("IRC_PASSWORD", "local-test-token").timeout(Duration.seconds(5)).capture!()?
+	output = Cmd.new(client)
+		.args([OsStr.from_str(port.to_str()), "cli", "JOIN #roc", "PRIVMSG #roc :from cli", "QUIT"])
+		.env("IRC_PASSWORD", "local-test-token")
+		.timeout(Duration.seconds(5))
+		.capture!()?
 	_ = AppsPeer.check(output.contains("001 cli"), "CLI welcome")?
 	_ = AppsPeer.check(alice.read_line!()? == ":cli!roc@localhost JOIN #roc", "CLI join")?
 	message = alice.read_line!()?

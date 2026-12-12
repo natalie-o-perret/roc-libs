@@ -2,13 +2,21 @@
 PrettyText :: [].{
 	clean : Str -> Str
 	clean = |text| Str.from_utf8_lossy(controls(Str.to_utf8(text), []))
-		.replace_each("\u(2028)", "\\u2028").replace_each("\u(2029)", "\\u2029")
+		.replace_each("\u(2028)", "\\u2028")
+		.replace_each("\u(2029)", "\\u2029")
 
 	markdown : Str -> Str
 	markdown = |text| clean(text)
-		.replace_each("&", "&amp;").replace_each("<", "&lt;").replace_each(">", "&gt;")
-		.replace_each("\\", "\\\\").replace_each("|", "\\|").replace_each("`", "\\`")
-		.replace_each("*", "\\*").replace_each("_", "\\_").replace_each("[", "\\[").replace_each("]", "\\]")
+		.replace_each("&", "&amp;")
+		.replace_each("<", "&lt;")
+		.replace_each(">", "&gt;")
+		.replace_each("\\", "\\\\")
+		.replace_each("|", "\\|")
+		.replace_each("`", "\\`")
+		.replace_each("*", "\\*")
+		.replace_each("_", "\\_")
+		.replace_each("[", "\\[")
+		.replace_each("]", "\\]")
 }
 
 controls : List(U8), List(U8) -> List(U8)

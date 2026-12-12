@@ -41,7 +41,14 @@ main! = |args| {
 
 run! : OsStr, Path => Try({}, _)
 run! = |program, directory| {
-	child = Cmd.new(program).args(["-d", Path.to_os_str(directory)]).stdin(Pipe).stdout(Pipe).stderr(Inherit).timeout(Duration.seconds(30)).output_limit(MaxBytes(1_048_576)).spawn!()?
+	child = Cmd.new(program)
+		.args(["-d", Path.to_os_str(directory)])
+		.stdin(Pipe)
+		.stdout(Pipe)
+		.stderr(Inherit)
+		.timeout(Duration.seconds(30))
+		.output_limit(MaxBytes(1_048_576))
+		.spawn!()?
 	result = Operations.run!(child)
 	finished = match result {
 		Ok(_) => match child.wait!() {

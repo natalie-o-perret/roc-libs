@@ -15,7 +15,9 @@ Fixtures :: [].{
 	string = |bytes| word(bytes.len(), 4).concat(bytes)
 
 	frame : U8, List(U8) -> List(U8)
-	frame = |kind, payload| word(payload.len() + 1, 4).append(kind).concat(payload)
+	frame = |kind, payload| word(payload.len() + 1, 4)
+		.append(kind)
+		.concat(payload)
 
 	verify : {} -> Try({}, _)
 	verify = |_| {
@@ -48,7 +50,13 @@ Fixtures :: [].{
 				mode = if ((bits // 4) % 2 == 1) word(0xDEADBEEF, 4) else []
 				times = if ((bits // 8) % 2 == 1) word(0xFFFFFFFF, 4).concat(word(0, 4)) else []
 				extensions = if (extra) pairs.fold(word(pairs.len(), 4), |out, (name, value)| out.concat(string(name)).concat(string(value))) else []
-				payload = word(7, 4).concat(word(flags, 4)).concat(size).concat(owner).concat(mode).concat(times).concat(extensions)
+				payload = word(7, 4)
+					.concat(word(flags, 4))
+					.concat(size)
+					.concat(owner)
+					.concat(mode)
+					.concat(times)
+					.concat(extensions)
 				bytes = frame(105, payload)
 				decoded = Sftp.decode(bytes)?
 				_ = check(Sftp.Response.decode(decoded.packet)? == { id: 7, body: Attrs(attrs) }, "attribute flags and values")?

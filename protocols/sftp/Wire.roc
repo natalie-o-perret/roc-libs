@@ -22,7 +22,11 @@ Wire :: [].{
 		if (packet.payload.len() >= Fields.max_packet_size)
 			Err(TooLarge)
 		else
-			Ok(Fields.bytes32((packet.payload.len() + 1).to_u32_wrap()).append(packet.kind).concat(packet.payload))
+			Ok(
+				Fields.bytes32((packet.payload.len() + 1).to_u32_wrap())
+					.append(packet.kind)
+					.concat(packet.payload),
+			)
 }
 
 expect Wire.encode({ kind: 1, payload: [0, 0, 0, 3] }) == Ok([0, 0, 0, 5, 1, 0, 0, 0, 3])

@@ -46,7 +46,14 @@ roundtrip = |body| {
 }
 
 samples : List(Response.Body)
-samples = [Status({ code: 99, message: "é", language: "en" }), Handle([0, 0xFF]), Data([0, 0xFF]), Names([{ filename: [0xFF], longname: [], attrs: AttrTypes.empty }]), Attrs({ ..AttrTypes.empty, size: Present(0) }), ExtendedReply([0, 0xFF])]
+samples = [
+	Status({ code: 99, message: "é", language: "en" }),
+	Handle([0, 0xFF]),
+	Data([0, 0xFF]),
+	Names([{ filename: [0xFF], longname: [], attrs: AttrTypes.empty }]),
+	Attrs({ ..AttrTypes.empty, size: Present(0) }),
+	ExtendedReply([0, 0xFF]),
+]
 
 expect samples.all(roundtrip)
 expect samples.map(|body| Response.encode({ id: 7, body }).map_ok(|packet| packet.kind)) == [101, 102, 103, 104, 105, 201].map(|kind| Ok(kind))
@@ -63,5 +70,12 @@ expect Response.decode({ kind: 102, payload: Fields.bytes32(7).concat(Fields.byt
 expect roundtrip(Handle(List.repeat(0, 256)))
 expect roundtrip(Data([]))
 expect Response.encode({ id: 7, body: Names([{ filename: ['a'], longname: ['b', 'c'], attrs: AttrTypes.empty }]) }) == Ok({ kind: 104, payload: [0, 0, 0, 7, 0, 0, 0, 1, 0, 0, 0, 1, 'a', 0, 0, 0, 2, 'b', 'c', 0, 0, 0, 0] })
-expect Response.decode({ kind: 104, payload: Fields.bytes32(7).concat(Fields.bytes32(1)).concat(Fields.bytes32(0)).concat(Fields.bytes32(0)).concat(Fields.bytes32(16)) }) == Err(UnsupportedFlags(16))
+expect Response.decode({
+	kind: 104,
+	payload: Fields.bytes32(7)
+		.concat(Fields.bytes32(1))
+		.concat(Fields.bytes32(0))
+		.concat(Fields.bytes32(0))
+		.concat(Fields.bytes32(16)),
+}) == Err(UnsupportedFlags(16))
 expect Response.decode({ kind: 101, payload: Fields.bytes32(7).concat(Fields.bytes32(4)).concat([0, 0, 0, 1, 0xFF, 0, 0, 0, 0]) }) == Err(InvalidUtf8)

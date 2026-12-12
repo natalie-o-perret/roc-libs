@@ -43,7 +43,11 @@ max_peers = 50
 
 peers_of : Fields.Dictionary -> Try(List(TrackerReply.Peer), TrackerReply.Err)
 peers_of = |top| match Fields.get(top, "peers") {
-	Ok(ByteString(compact)) if compact.len().rem_by(6) == 0 => Ok(compact.chunks_of(6).join_map(compact_peer).take_first(max_peers))
+	Ok(ByteString(compact)) if compact.len().rem_by(6) == 0 => Ok(
+		compact.chunks_of(6)
+			.join_map(compact_peer)
+			.take_first(max_peers),
+	)
 	Ok(ByteString(compact)) => Err(BadCompactPeers(compact.len()))
 	Ok(List(entries)) => Ok(entries.join_map(dict_peer).take_first(max_peers))
 	_ => Ok([])
@@ -52,7 +56,14 @@ peers_of = |top| match Fields.get(top, "peers") {
 ## 4 bytes of IPv4 address, then a 2-byte big-endian port.
 compact_peer : List(U8) -> List(TrackerReply.Peer)
 compact_peer = |chunk| match chunk {
-	[first, second, third, fourth, high, low] => [{ host: Str.join_with([first, second, third, fourth].map(U8.to_str), "."), port: high.to_u16().shl_wrap(8).bitwise_or(low.to_u16()) }]
+	[first, second, third, fourth, high, low] => [
+		{
+			host: Str.join_with([first, second, third, fourth].map(U8.to_str), "."),
+			port: high.to_u16()
+				.shl_wrap(8)
+				.bitwise_or(low.to_u16()),
+		},
+	]
 	_ => []
 }
 
