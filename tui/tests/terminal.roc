@@ -22,23 +22,42 @@ main! = |_args| {
 	_ = result?
 	_ = finished?
 	_ = closed?
-	Stdout.line!("TUI PTY passed: typing, split arrow sequence, insertion, submit, Ctrl-C and terminal restoration.")
+	Stdout.line!("TUI PTY passed: colours, gradient, table, keyboard editing, mouse selection, hover, cursor placement, wheel scrolling and terminal restoration.")
 }
 
 exercise! : Cmd.Child => Try({}, _)
 exercise! = |child| {
-	_ = until!(child, "\u(001b)[12;3H\u(001b)[?25h", [])?
+	initial = until!(child, "\u(001b)[12;3H\u(001b)[?25h", [])?
+	_ = (if (initial.contains("\u(001b)[0;1;37;44m") and initial.contains("\u(001b)[0;38;5;208;49m") and initial.contains("\u(001b)[0;38;2;80;180;255;49m")) Ok({}) else Err(MissingColours))?
+	_ = (if (initial.contains("+${Str.repeat("-", 6)}+${Str.repeat("-", 51)}+")) Ok({}) else Err(MissingTable))?
+	_ = (if (initial.contains("\u(001b)[?1003h\u(001b)[?1006h") and initial.contains("\u(001b)[0;38;2;80;180;255;49m \u(001b)[0m")) Ok({}) else Err(MissingMouseOrGradient))?
 	_ = child.write_bytes!(Str.to_utf8("ac"), Duration.seconds(2))?
-	_ = until!(child, "\u(001b)[2K> ac", [])?
+	_ = until!(child, "\u(001b)[2K\u(001b)[0;32;49m> ac\u(001b)[0m", [])?
 	_ = child.write_bytes!([27], Duration.seconds(2))?
 	_ = until!(child, "\u(001b)[12;5H\u(001b)[?25h", [])?
 	_ = child.write_bytes!(Str.to_utf8("[D"), Duration.seconds(2))?
 	_ = until!(child, "\u(001b)[12;4H\u(001b)[?25h", [])?
 	_ = child.write_bytes!(Str.to_utf8("b\r"), Duration.seconds(2))?
-	_ = until!(child, "\u(001b)[2;1H\u(001b)[2Kabc", [])?
+	_ = until!(child, "\u(001b)[0;32;49mabc", [])?
+	_ = child.write_bytes!(Str.to_utf8("\u(001b)[<0;4;6M"), Duration.seconds(2))?
+	_ = until!(child, "selected: 1", [])?
+	_ = child.write_bytes!(Str.to_utf8("\u(001b)[<35;8;4M"), Duration.seconds(2))?
+	_ = until!(child, "mouse: 7,3", [])?
+	_ = child.write_bytes!(Str.to_utf8("xy"), Duration.seconds(2))?
+	_ = until!(child, "> xy", [])?
+	_ = child.write_bytes!(Str.to_utf8("\u(001b)[<0;4;12M"), Duration.seconds(2))?
+	_ = until!(child, "\u(001b)[12;4H\u(001b)[?25h", [])?
+	_ = child.write_bytes!(Str.to_utf8("Z\r"), Duration.seconds(2))?
+	_ = until!(child, "\u(001b)[0;32;49mxZy", [])?
+	_ = child.write_bytes!(Str.to_utf8("one\rtwo\rthree\r"), Duration.seconds(2))?
+	_ = until!(child, "Rows: 5/100", [])?
+	_ = child.write_bytes!(Str.to_utf8("\u(001b)[<64;4;6M"), Duration.seconds(2))?
+	_ = until!(child, "\u(001b)[0;32;49mabc", [])?
+	_ = child.write_bytes!(Str.to_utf8("\u(001b)[<65;4;6M"), Duration.seconds(2))?
+	_ = until!(child, "\u(001b)[0;32;49mxZy", [])?
 	_ = child.write_bytes!([3], Duration.seconds(2))?
 	output = until!(child, "TTY_RESTORED", [])?
-	if (output.contains("\u(001b)[?25h\u(001b)[?1049l")) Ok({}) else Err(MissingScreenCleanup)
+	if (output.contains("\u(001b)[?1003l\u(001b)[?1006l\u(001b)[0m\u(001b)[?25h\u(001b)[?1049l")) Ok({}) else Err(MissingScreenCleanup)
 }
 
 until! : Cmd.Child, Str, List(U8) => Try(Str, _)

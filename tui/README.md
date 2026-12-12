@@ -49,6 +49,49 @@ Frames must fit the actual terminal. Size discovery and resize events are extern
 Always attempt `Screen.leave` and raw-mode restoration on both success and error.
 These sequences target VT-compatible terminals, not every terminal emulator.
 
+## Colours and tables
+
+`Style.span(text, config)` separates text from terminal styling.
+Config defaults to `{}`. Set `fg`, `bg`, `bold` or `underline` as needed.
+Colours are `Default`, the eight named ANSI colours (`Black` through `White`),
+`Indexed(U8)` for the 256-colour palette, or `Rgb(U8, U8, U8)` for truecolour.
+Actual colour support and palette appearance depend on the terminal.
+
+```roc
+heading = Tui.Style.span("Users", { fg: Cyan, bold: True })
+grid = Tui.Table.view(
+    [{ title: "Name", width: 12 }, { title: "Count", width: 5, align: Right }],
+    [[Tui.Style.span("alice", { fg: Green }), Tui.Style.span("7", {})]],
+)?
+frame = Tui.Screen.styled_frame({ width: 24, height: 8 }, [[heading]].concat(grid), Hidden)?
+```
+
+Table widths count cell content, with an extra three columns per column plus one
+for borders. Cells are clipped and padded, and alignment defaults to `Left`.
+Every row must match the column count. Tables fit within 512 columns and 256 rows.
+The heading row is bold. Each data cell keeps its own style, including padding.
+`styled_frame` clips visible cells before emitting styles. Styles reset after each
+span, and style-only changes repaint the row. Raw escape codes in text stay filtered.
+`Screen.frame` still takes plain strings, so existing callers need no changes.
+
+`Style.gradient(text, (r1, g1, b1), (r2, g2, b2))` builds foreground RGB spans.
+Endpoints are inclusive, a single scalar uses the starting colour, and empty
+text produces no spans. Clipping still happens at the screen boundary.
+
+## Mouse
+
+Write `Mouse.enable` to opt into SGR button, hover, drag and wheel reports.
+Always attempt `Mouse.disable` during cleanup, before leaving the screen.
+The demo does both. Existing applications do not enable mouse reporting implicitly.
+With reporting enabled, the terminal normally needs Shift held for native text selection.
+
+`Keys.feed` returns `Mouse(event)` keys with zero-based `x`/`y` cell coordinates,
+`Press`/`Release`/`Move`, a button and `shift`/`alt`/`ctrl` modifiers.
+Buttons include `Primary`, `Middle`, `Secondary`, `NoButton`, the four wheel
+directions and `Other(code)`. Invalid or unsupported reports become `Unknown`.
+`Editor.click(state, width, column)` places the cursor within the current input view.
+Legacy X10 mouse packets are not supported. Reporting depends on terminal support.
+
 ## Demo and checks
 
 ```sh
@@ -62,11 +105,15 @@ roc tui/tests/terminal.roc
 ```
 
 The demo needs a terminal at least 60 columns by 12 rows. Type, edit with arrow
-keys, press Enter to add a line, and Ctrl-C to exit. It retains 100 recent lines.
+keys, press Enter to add a table row, and Ctrl-C to exit. It retains 100 recent
+lines and displays the latest four, with ANSI, indexed and RGB colour samples.
+Click a table row to select it, move the mouse to see coordinates, use the wheel
+over the table to scroll history, or click/drag in the input row to place the cursor.
+The title uses an RGB gradient.
 The Roc terminal harness uses util-linux `script` to exercise a real local PTY
 and verifies that terminal attributes are restored.
 
-No mouse, colours, widget tree, automatic resizing or network event loop yet.
+No widget tree, automatic resizing or network event loop yet.
 The demo blocks on stdin. The library does not promise keyboard/network multiplexing.
-Abrupt termination can leave alternate-screen/cursor state behind. Use `reset`
+Abrupt termination can leave alternate-screen, cursor or mouse modes behind. Use `reset`
 if needed, raw-mode restoration on handled signals is the platform's responsibility.

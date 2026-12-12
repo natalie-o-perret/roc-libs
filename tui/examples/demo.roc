@@ -12,7 +12,7 @@ import Demo
 main! = |_args| {
 	_ = Tty.enable_raw_mode!()?
 	result = run!()
-	left = Stdout.write!(Tui.Screen.leave)
+	left = Stdout.write!(Tui.Mouse.disable.concat(Tui.Screen.leave))
 	restored = Tty.disable_raw_mode!()
 	_ = result?
 	_ = left?
@@ -20,7 +20,7 @@ main! = |_args| {
 }
 
 run! = || {
-	_ = Stdout.write!(Tui.Screen.enter)?
+	_ = Stdout.write!(Tui.Screen.enter.concat(Tui.Mouse.enable))?
 	loop!(Demo.empty, Tui.Keys.empty, First)
 }
 

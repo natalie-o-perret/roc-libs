@@ -44,6 +44,15 @@ Editor :: [].{
 		start = if (width > 0 and cursor >= width) cursor - width + 1 else 0
 		{ text: Text.cells(Str.join_with(chars.drop_first(start).take_first(width), "")), cursor: if (width == 0) 0 else cursor - start }
 	}
+
+	## Position the cursor at a visible column in a horizontally scrolled input row.
+	click : State, U64, U64 -> State
+	click = |state, width, column| {
+		count = Text.chars(state.text).len()
+		current = state.cursor.min(count)
+		start = current - view(state, width).cursor
+		{ ..state, cursor: (start + column.min(width.minus_saturated(1))).min(count) }
+	}
 }
 
 expect Editor.update(Editor.empty, Text("aé🙂")) == { text: "aé🙂", cursor: 3 }
@@ -56,3 +65,6 @@ expect Editor.update({ text: "a", cursor: U64.highest }, Right) == { text: "a", 
 expect Editor.update(Editor.empty, Text(Str.repeat("a", 5000))).text.count_utf8_bytes() == 4096
 expect Editor.view({ text: "abcdef", cursor: 6 }, 4) == { text: "def", cursor: 3 }
 expect Editor.view({ text: "abcdef", cursor: 0 }, 0) == { text: "", cursor: 0 }
+expect Editor.click({ text: "abcdef", cursor: 6 }, 4, 0).cursor == 3
+expect Editor.click({ text: "aé🙂", cursor: 3 }, 10, 1).cursor == 1
+expect Editor.click({ text: "a", cursor: 1 }, 0, U64.highest).cursor == 1
