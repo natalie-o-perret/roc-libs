@@ -2,21 +2,21 @@ import pf.Monotonic
 import pf.Tcp
 import irc.Irc
 import Net
-import Settings
+import ServerAuth
 
 ServerPeers :: [].{
-	Peer : { connection : Tcp.Connection, session : Irc.Server.State, accepted : Monotonic, active : Monotonic, ping : Bool }
+	Peer : { connection : Tcp.Connection, session : Irc.Server.State, owner : ServerAuth.Identity, accepted : Monotonic, active : Monotonic, ping : Bool }
 	State : { room : Irc.Room.State, peers : Dict(U64, Peer) }
-	tick! : State, List(U64), Str => Try(State, _)
-	tick! = |state, ids, password| match ids {
+	tick! : State, List(U64), ServerAuth.Config => Try(State, _)
+	tick! = |state, ids, auth| match ids {
 		[] => Ok(state)
 		[id, .. as rest] => {
 			updated = match state.peers.get(id) {
 				Err(_) => state
-				Ok(peer) => step!(state, id, peer, password).ok_or({ ..state, peers: without(state.peers, id) })
+				Ok(peer) => step!(state, id, peer, auth).ok_or({ ..state, peers: without(state.peers, id) })
 			}
 			cleaned = flush!(updated, [])?
-			tick!(cleaned, rest, password)
+			tick!(cleaned, rest, auth)
 		}
 	}
 	flush! : State, List({ id : U64, line : Str }) => Try(State, _)
@@ -44,8 +44,8 @@ ServerPeers :: [].{
 	without = |peers, id| Dict.from_list(peers.to_list().keep_if(|(key, _)| key != id))
 }
 
-step! : ServerPeers.State, U64, ServerPeers.Peer, Str => Try(ServerPeers.State, _)
-step! = |state, id, peer, password| {
+step! : ServerPeers.State, U64, ServerPeers.Peer, ServerAuth.Config => Try(ServerPeers.State, _)
+step! = |state, id, peer, auth| {
 	_ = (if (peer.session.phase != Ready and peer.accepted.elapsed!().to_millis() >= 10000) Err(RegistrationTimeout) else Ok({}))?
 	_ = (if (peer.active.elapsed!().to_millis() >= 60000) Err(IdleTimeout) else Ok({}))?
 	match Net.read!(peer.connection)? {
@@ -58,13 +58,17 @@ step! = |state, id, peer, password| {
 		}
 		Line(line) => {
 			input = Irc.Server.receive(peer.session, line)?
-			out = match input.auth {
-				NoAuth => input
-				Verify(actual) => Irc.Server.authorise(input.state, Settings.matches(actual, password))?
+			(out, owner) = match input.auth {
+				NoAuth => (input, peer.owner)
+				Verify(actual) => {
+					occupied = state.peers.to_list().keep_if(|(other, _)| other != id).map(|(_, connected)| connected.owner)
+					verified = ServerAuth.verify(auth, actual, occupied)
+					(Irc.Server.authorise(input.state, verified.is_ok())?, verified.ok_or(Transient))
+				}
 			}
 			room = if (out.state.phase == Ready and peer.session.phase != Ready) Irc.Room.add(state.room, id, out.state.nick)? else state.room
 			_ = Net.write!(peer.connection, out.send)?
-			peers = if (out.state.phase == Closed) ServerPeers.without(state.peers, id) else state.peers.insert(id, { ..peer, session: out.state, active: Monotonic.now!(), ping: False })
+			peers = if (out.state.phase == Closed) ServerPeers.without(state.peers, id) else state.peers.insert(id, { ..peer, session: out.state, owner, active: Monotonic.now!(), ping: False })
 			forward!({ room, peers }, id, out.forward)
 		}
 	}

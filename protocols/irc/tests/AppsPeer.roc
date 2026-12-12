@@ -5,7 +5,7 @@ import pf.Tcp
 
 AppsPeer :: [].{
 	start! : OsStr, List(OsStr) => Try(Cmd.Child, _)
-	start! = |program, args| Cmd.new(program).args(args).env("IRC_PASSWORD", "local-test-token").stdout(Pipe).stderr(Inherit).timeout(Duration.seconds(30)).output_limit(MaxBytes(16384)).spawn!()
+	start! = |program, args| Cmd.new(program).args(args).clear_envs().env("IRC_PASSWORD", "local-test-token").stdout(Pipe).stderr(Inherit).timeout(Duration.seconds(30)).output_limit(MaxBytes(16384)).spawn!()
 	port! : Cmd.Child => Try(U16, _)
 	port! = |child| port_bytes!(child, [])
 	connect! : U16 => Try(Tcp.Connection, _)
