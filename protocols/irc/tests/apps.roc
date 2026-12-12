@@ -36,12 +36,14 @@ run! = |child, client, bouncer| {
 	bad = AppsPeer.connect!(port)?
 	_ = AppsPeer.write!(bad, "PASS wrong-password")?
 	_ = AppsPeer.check(bad.read_line!()? == "ERROR :Access denied", "authentication refusal")?
+	_ = AppsPeer.check(bad.read_line!() == Err(EndOfInput), "refused socket closes")?
 	collision = AppsPeer.connect!(port)?
 	_ = AppsPeer.write!(collision, "PASS local-test-token\r\nNICK ALICE\r\nUSER roc 0 * Name")?
 	_ = AppsPeer.check(collision.read_line!() == Err(EndOfInput), "nickname collision disconnect")?
 	oversized = AppsPeer.connect!(port)?
 	_ = AppsPeer.write!(oversized, Str.repeat("x", 5000))?
-	_ = AppsPeer.check(oversized.read_line!().is_err(), "oversized peer disconnected")?
+	oversized_end = oversized.read_line!()
+	_ = AppsPeer.check(oversized_end.is_err() and oversized_end != Err(TcpErr(TimedOut)), "oversized peer disconnected")?
 	_ = AppsPeer.write!(alice, "PING healthy")?
 	_ = AppsPeer.check(alice.read_line!()? == "PONG healthy", "healthy peer survives malformed peer")?
 	_ = AppsPeer.write!(bob, "NICK robert")?

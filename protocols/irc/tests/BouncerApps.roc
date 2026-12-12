@@ -40,6 +40,7 @@ check! = |child, alice| {
 	_ = AppsPeer.check(second.read_line!()? == ":irc.local 332 bnc #roc :roc-libs local room", "fresh TOPIC")?
 	busy = AppsPeer.connect!(port)?
 	_ = AppsPeer.check(busy.read_line!()? == "ERROR :Bouncer already attached", "one downstream bound")?
+	_ = AppsPeer.check(busy.read_line!() == Err(EndOfInput), "rejected downstream socket closes")?
 	_ = AppsPeer.write!(second, "PRIVMSG #roc :through bouncer")?
 	_ = AppsPeer.check(alice.read_line!()? == ":bnc!roc@localhost PRIVMSG #roc :through bouncer", "live relay")?
 	_ = AppsPeer.write!(second, "QUIT")?
