@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [api-docs, data, protocols/ftp, protocols/irc, protocols/sftp, protocols/torrent]
+        package: [api-docs, data, tui, protocols/ftp, protocols/irc, protocols/sftp, protocols/torrent]
     uses: natalie-o-perret/.github/.github/workflows/reusable-build-test-roc.yml@main
     with:
       working-directory: ${{ matrix.package }}
@@ -68,6 +68,24 @@ jobs:
         run: |
           roc test protocols/sftp/tests/interop.roc
           roc protocols/sftp/tests/interop.roc -- /usr/lib/openssh/sftp-server
+
+  tui-terminal:
+    name: TUI terminal
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: roc-lang/setup-roc@19c9da4f0158ca74c4ac27d8999c17b5c2739cbf  # main, 2026-11-25
+        with:
+          version: 0.1.0
+      - name: Check the demo in a local pseudo-terminal
+        run: |
+          roc check tui/examples/demo.roc
+          roc test tui/examples/demo.roc
+          roc build tui/examples/demo.roc --output=tui-demo
+          roc check tui/tests/terminal.roc
+          roc tui/tests/terminal.roc
 
   irc-sessions:
     name: IRC session loopback
