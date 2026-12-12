@@ -186,6 +186,25 @@ An invalid `IRC_ACCOUNTS` fails startup, it never falls back to the shared token
 Without that variable the original shared `IRC_PASSWORD` mode is unchanged.
 These are still plaintext local development credentials, not password hashes.
 
+Account mode includes the bouncer behaviour inside the server, without a proxy
+connection. QUIT, EOF, timeouts and write failures detach the socket but keep the
+account's nickname, channel membership and 100-message recent incoming history.
+Reconnect with the same account credentials to resume, even if the new client
+requests a different nickname. Another account cannot claim a retained nickname.
+
+The local `LOGOUT` command takes no arguments and ends only the authenticated
+connection's logical session. It releases that nickname and deletes its recent
+history. It is an application command, not an advertised IRCv3 capability.
+Shared-token mode remains transient, so QUIT still removes its member normally.
+Server restarts lose all session state. Recent replay can duplicate messages
+already seen and does not guarantee delivery beyond its 100-message bound.
+
+For example, set `IRC_ACCOUNTS` to `alice=alice-test-token` on the server and
+`IRC_PASSWORD=alice:alice-test-token` on a client. Those public fixtures are for
+local testing only. Start the server normally, then reconnect the client after
+QUIT without running `apps/bouncer.roc`. Keep the standalone bouncer for other
+servers that do not provide persistent sessions themselves.
+
 The bouncer keeps one upstream session alive and accepts one downstream at a
 time, with the same registration/idle bounds and a 100-message recent history.
 It uses the same local token upstream and downstream. Start it beside the local
@@ -208,6 +227,12 @@ roc build protocols/irc/apps/server.roc --output=irc-server
 roc build protocols/irc/apps/client.roc --output=irc-client
 roc build protocols/irc/apps/bouncer.roc --output=irc-bouncer
 roc protocols/irc/tests/apps.roc -- ./irc-server ./irc-client ./irc-bouncer
+```
+
+The focused server-owned persistence check needs only the server binary:
+
+```sh
+roc protocols/irc/tests/apps.roc -- ./irc-server
 ```
 
 ### Modes

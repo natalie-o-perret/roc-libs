@@ -24,7 +24,7 @@ main! = |args| match Settings.words(args)? {
 
 loop! : Tcp.Listener, ServerAuth.Config => Try({}, _)
 loop! = |listener, auth| {
-	var $state = { room: Irc.Room.empty, peers: Dict.empty() }
+	var $state = { sessions: Irc.ServerSessions.empty, peers: Dict.empty() }
 	var $next_id = 0.U64
 	while True {
 		ticked = ServerPeers.tick!($state, $state.peers.keys(), auth)?
