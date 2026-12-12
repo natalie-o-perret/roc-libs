@@ -35,7 +35,10 @@ Announce :: [].{
 			("left", request.left.to_str()),
 			("compact", "1"),
 		]
-		query = Str.join_with(params.concat(event).concat(numwant).map(|(name, value)| "${name}=${value}"), "&")
+		fields = params.concat(event)
+			.concat(numwant)
+			.map(|(name, value)| "${name}=${value}")
+		query = Str.join_with(fields, "&")
 		separator = if (tracker.contains("?")) "&" else "?"
 		"${tracker}${separator}${query}"
 	}
@@ -52,7 +55,13 @@ percent_byte = |byte| match is_unreserved(byte) {
 }
 
 is_unreserved : U8 -> Bool
-is_unreserved = |byte| (byte >= 'a' and byte <= 'z') or (byte >= 'A' and byte <= 'Z') or (byte >= '0' and byte <= '9') or byte == '-' or byte == '.' or byte == '_' or byte == '~'
+is_unreserved = |byte| (byte >= 'a' and byte <= 'z')
+	or (byte >= 'A' and byte <= 'Z')
+	or (byte >= '0' and byte <= '9')
+	or byte == '-'
+	or byte == '.'
+	or byte == '_'
+	or byte == '~'
 
 hex_digit : U8 -> U8
 hex_digit = |nibble| if (nibble < 10) '0' + nibble else 'A' + nibble - 10

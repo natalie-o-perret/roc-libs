@@ -20,11 +20,16 @@ Names :: [].{
 	}
 
 	channel : Str -> Bool
-	channel = |text| text.count_utf8_bytes() > 1 and ["#", "&", "+", "!"].any(|prefix| text.starts_with(prefix)) and !Str.to_utf8(text).any(|byte| [0, 7, 10, 13, 32, ',', ':'].contains(byte))
+	channel = |text| text.count_utf8_bytes() > 1
+		and ["#", "&", "+", "!"].any(|prefix| text.starts_with(prefix))
+		and !Str.to_utf8(text).any(|byte| [0, 7, 10, 13, 32, ',', ':'].contains(byte))
 }
 
 initial : U8 -> Bool
-initial = |byte| (byte >= 'a' and byte <= 'z') or (byte >= 'A' and byte <= 'Z') or (byte >= '[' and byte <= '`') or (byte >= '{' and byte <= '}')
+initial = |byte| (byte >= 'a' and byte <= 'z')
+	or (byte >= 'A' and byte <= 'Z')
+	or (byte >= '[' and byte <= '`')
+	or (byte >= '{' and byte <= '}')
 
 expect Names.key("NiCK[\\^]") == "nick{|~}"
 expect Names.key("É") == "É"

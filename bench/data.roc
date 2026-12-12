@@ -27,7 +27,10 @@ main! = |os_args| {
 json_of : U64 -> List(U8)
 json_of = |count| {
 	item = Str.to_utf8("{\"id\":12345,\"name\":\"item \\\"quoted\\\"\",\"tags\":[\"a\",\"b\"],\"nested\":{\"x\":1.5,\"ok\":true,\"empty\":{}}},")
-	['['].concat(List.repeat(item, count).join().drop_last(1)).append(']')
+	items = List.repeat(item, count)
+		.join()
+		.drop_last(1)
+	['['].concat(items).append(']')
 }
 
 binary_of : U64 -> List(U8)

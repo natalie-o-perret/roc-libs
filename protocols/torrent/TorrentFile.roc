@@ -59,7 +59,10 @@ expect {
 }
 expect read_top([("info", single)]).map_ok(|meta| Sha1.to_hex(meta.info_hash)) == Ok("75123cbc1a8bbcb211ccc98245ccb0101f973864")
 expect {
-	files = List([dict_of([("length", Integer(131072)), ("path", List([text("a.flac")]))]), dict_of([("length", Integer(131072)), ("path", List([text("cd2"), text("b.flac")]))])])
+	files = List([
+		dict_of([("length", Integer(131072)), ("path", List([text("a.flac")]))]),
+		dict_of([("length", Integer(131072)), ("path", List([text("cd2"), text("b.flac")]))]),
+	])
 	album = dict_of([("name", text("album")), ("piece length", Integer(262144)), ("pieces", Fixtures.zero_hashes(1)), ("files", files)])
 	read_top([("info", album)]).map_ok(|meta| (meta.info.files, TorrentFile.total_length(meta.info)))
 		== Ok((Multi([{ path: ["a.flac"], length: 131072 }, { path: ["cd2", "b.flac"], length: 131072 }]), 262144))

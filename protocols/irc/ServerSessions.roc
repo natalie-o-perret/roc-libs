@@ -25,7 +25,13 @@ ServerSessions :: [].{
 	}
 }
 
-pair = { room: { members: Dict.from_list([(0, { nick: "alice", joined: True }), (1, { nick: "bob", joined: True })]) }, accounts: Dict.from_list([("a", 0), ("b", 1)]), connections: Dict.from_list([(10, 0), (20, 1)]), history: Dict.empty(), next_id: 2 }
+pair = {
+	room: { members: Dict.from_list([(0, { nick: "alice", joined: True }), (1, { nick: "bob", joined: True })]) },
+	accounts: Dict.from_list([("a", 0), ("b", 1)]),
+	connections: Dict.from_list([(10, 0), (20, 1)]),
+	history: Dict.empty(),
+	next_id: 2,
+}
 
 offline = { ..pair, connections: Dict.from_list([(20, 1)]) }
 

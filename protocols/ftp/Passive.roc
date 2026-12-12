@@ -9,9 +9,17 @@ Passive :: [].{
 	parse_pasv : Reply -> Try({ host : Str, port : U16 }, [WrongCode(U16), Malformed])
 	parse_pasv = |reply| {
 		text = expect_code(reply, 227)?
-		inner = between_parens(text).ok_or(text.split_on(" ").last().ok_or(""))
-		match inner.split_on(",").map(|part| part.trim()).map_try(U8.from_str) {
-			Ok([first, second, third, fourth, high, low]) => Ok({ host: Str.join_with([first, second, third, fourth].map(U8.to_str), "."), port: high.to_u16() * 256 + low.to_u16() })
+		fallback = text.split_on(" ").last().ok_or("")
+		inner = between_parens(text).ok_or(fallback)
+		octets = inner.split_on(",")
+			.map(|part| part.trim())
+			.map_try(U8.from_str)
+		match octets {
+			Ok([first, second, third, fourth, high, low]) => {
+				host = Str.join_with([first, second, third, fourth].map(U8.to_str), ".")
+				port = high.to_u16() * 256 + low.to_u16()
+				Ok({ host, port })
+			}
 			_ => Err(Malformed)
 		}
 	}
@@ -30,7 +38,12 @@ Passive :: [].{
 	## The PORT arg for an IPv4 address: `10,0,0,1,156,64`.
 	format_port : Str, U16 -> Try(Str, [NotIpv4])
 	format_port = |host, port| match host.split_on(".").map_try(U8.from_str) {
-		Ok([first, second, third, fourth]) => Ok(Str.join_with([first, second, third, fourth, (port // 256).to_u8_wrap(), (port % 256).to_u8_wrap()].map(U8.to_str), ","))
+		Ok([first, second, third, fourth]) => {
+			high = (port // 256).to_u8_wrap()
+			low = (port % 256).to_u8_wrap()
+			parts = [first, second, third, fourth, high, low].map(U8.to_str)
+			Ok(Str.join_with(parts, ","))
+		}
 		_ => Err(NotIpv4)
 	}
 
@@ -48,7 +61,9 @@ expect_code = |reply, code| match reply.code == code {
 
 between_parens : Str -> Try(Str, [NoParens])
 between_parens = |text| match text.split_first("(") {
-	Ok(parts) => parts.after.split_first(")").map_ok(|inner| inner.before).map_err(|_| NoParens)
+	Ok(parts) => parts.after.split_first(")")
+		.map_ok(|inner| inner.before)
+		.map_err(|_| NoParens)
 	Err(NotFound) => Err(NoParens)
 }
 

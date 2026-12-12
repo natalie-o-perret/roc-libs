@@ -13,7 +13,8 @@ Measure :: [].{
 		nanos = samples.map(|(elapsed, _)| elapsed).sort_with(|left, right| left.order_relative_to(right))
 		median = nanos.get(nanos.len() // 2).ok_or(1).max(1)
 		checksum = samples.map(|(_, sum)| sum).sum()
-		Stdout.line!("${label.concat(Str.repeat(" ", 30 - label.count_utf8_bytes().min(30)))} ${duration(median)}  ${throughput(bytes, median)}  (checksum ${checksum.to_str()})")
+		padding = Str.repeat(" ", 30 - label.count_utf8_bytes().min(30))
+		Stdout.line!("${label}${padding} ${duration(median)}  ${throughput(bytes, median)}  (checksum ${checksum.to_str()})")
 	}
 }
 
