@@ -1,4 +1,4 @@
-import Text
+import Style
 
 Screen :: [].{
 	Size : { width : U64, height : U64 }
@@ -6,7 +6,9 @@ Screen :: [].{
 
 	## Bound allocations and refuse degenerate terminal dimensions.
 	frame : Size, List(Str), [Hidden, At({ x : U64, y : U64 })] -> Try(Frame, [InvalidSize, InvalidCursor])
-	frame = |size, lines, cursor| {
+	frame = |size, lines, cursor| styled_frame(size, lines.map(|line| [Style.span(line, {})]), cursor)
+	styled_frame : Size, List(List(Style.Span)), [Hidden, At({ x : U64, y : U64 })] -> Try(Frame, [InvalidSize, InvalidCursor])
+	styled_frame = |size, lines, cursor| {
 		_ = (if (size.width > 0 and size.width <= 512 and size.height > 0 and size.height <= 256) Ok({}) else Err(InvalidSize))?
 		_ = match cursor {
 			Hidden => Ok({})
@@ -14,8 +16,7 @@ Screen :: [].{
 		}?
 		rows = List.repeat("", size.height).map_with_index(
 			|_, index| {
-				clean = Text.cells(lines.get(index).ok_or(""))
-				Str.from_utf8_lossy(Str.to_utf8(clean).take_first(size.width))
+				Style.line(lines.get(index).ok_or([]), size.width)
 			},
 		)
 		Ok({ size, rows, cursor })
@@ -67,3 +68,8 @@ expect match (Screen.frame(small, ["old"], Hidden), Screen.frame({ width: 3, hei
 }
 expect Screen.frame({ width: 1, height: 257 }, [], Hidden) == Err(InvalidSize)
 expect Screen.frame(small, [], At({ x: 0, y: 2 })) == Err(InvalidCursor)
+expect Screen.styled_frame(small, [[Style.span("abcdef", { fg: Red })]], Hidden).map_ok(|frame| frame.rows) == Ok(["\u(001b)[0;31;49mabcd\u(001b)[0m", ""])
+expect match (Screen.styled_frame(small, [[Style.span("same", { fg: Red })]], Hidden), Screen.styled_frame(small, [[Style.span("same", { fg: Blue })]], Hidden)) {
+	(Ok(before), Ok(after)) => Screen.render(After(before), after) == "\u(001b)[?25l\u(001b)[0m\u(001b)[1;1H\u(001b)[2K\u(001b)[0;34;49msame\u(001b)[0m"
+	_ => False
+}

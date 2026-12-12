@@ -1,6 +1,8 @@
 ## Feed arbitrary byte chunks. Finish only on EOF or an application-owned timeout.
+import Mouse
+
 Keys :: [].{
-	Key : [Text(Str), Enter, Backspace, Delete, Left, Right, Up, Down, Home, End, Tab, Escape, Interrupt, Unknown]
+	Key : [Text(Str), Enter, Backspace, Delete, Left, Right, Up, Down, Home, End, Tab, Escape, Interrupt, Mouse(Mouse.Event), Unknown]
 	State : [Ready, Esc, Sequence(List(U8)), Discard, Utf8(List(U8), U8)]
 	empty : State
 	empty = Ready
@@ -61,6 +63,10 @@ step = |state, byte| if (byte == 3) (Ready, [Interrupt]) else match state {
 
 sequence : List(U8) -> Keys.Key
 sequence = |bytes| match bytes {
+	['[', '<', .. as payload] => match Mouse.read(payload) {
+		Ok(event) => Mouse(event)
+		Err(_) => Unknown
+	}
 	['[', 'A'] | ['O', 'A'] => Up
 	['[', 'B'] | ['O', 'B'] => Down
 	['[', 'C'] | ['O', 'C'] => Right

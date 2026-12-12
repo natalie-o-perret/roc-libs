@@ -2,11 +2,29 @@
 import Keys
 import Editor
 import Screen
+import Style
+import Table
+import Mouse
 
 Tui :: [].{
 	Keys : Keys
 	Editor : Editor
 	Screen : Screen
+	Style : Style
+	Table : Table
+	Mouse : Mouse
+}
+
+expect {
+	bytes = Str.to_utf8("\u(001b)[<0;3;12M\u(001b)[<65;4;6M")
+	whole = Keys.feed(Keys.empty, bytes)
+	bytes.map_with_index(
+		|_, index| {
+			first = Keys.feed(Keys.empty, bytes.take_first(index))
+			second = Keys.feed(first.state, bytes.drop_first(index))
+			first.keys.concat(second.keys) == whole.keys and second.state == whole.state
+		},
+	).all(|same| same) and whole.keys.len() == 2
 }
 
 ## Every transport split must decode identically, including inside UTF-8 and CSI.
