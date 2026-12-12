@@ -115,6 +115,19 @@ deadlines, rate limits and reconnect policy. The pinned basic-cli platform has
 TCP connect/listen but no raw TLS transport. This is not yet a production bouncer,
 full ircd, multi-user/multi-network service or IRCv3 CAP/SASL implementation.
 
+### Local room
+
+`Irc.Room` supplies the pure routing used by the local server application.
+It has one public channel, `#roc`, at most 12 registered users, and RFC 1459
+nicknames capped at 24 bytes. Authenticate with `Irc.Server` before calling
+`Room.add(state, connection_id, nick)`, then feed its `forward` lines to
+`Room.receive`. Results contain the next state and `{ id, line }` deliveries.
+Call `Room.remove` on disconnect to notify the other members.
+
+JOIN/PART, channel PRIVMSG/NOTICE, NAMES, a fixed TOPIC and unique NICK changes
+are supported. There are no private messages, channel modes, operators or
+server links. The bounds keep a whole NAMES reply within one IRC line.
+
 ### Modes
 
 ```roc
