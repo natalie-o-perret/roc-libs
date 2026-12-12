@@ -6,6 +6,7 @@ import Style
 import Table
 import Mouse
 import Text
+import Clicks
 
 Tui :: [].{
 	Keys : Keys
@@ -14,6 +15,7 @@ Tui :: [].{
 	Style : Style
 	Table : Table
 	Mouse : Mouse
+	Clicks : Clicks
 }
 
 expect {

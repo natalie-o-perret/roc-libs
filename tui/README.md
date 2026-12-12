@@ -96,6 +96,15 @@ directions and `Other(code)`. Invalid or unsupported reports become `Unknown`.
 `Editor.click(state, width, column)` places the cursor within the current input view.
 Legacy X10 mouse packets are not supported. Reporting depends on terminal support.
 
+`Clicks.update(state, event, now_ms, interval_ms)` adds pure click classification.
+Supply monotonic milliseconds and the application's double-click interval.
+The demo uses 400 ms. Zero disables double clicks.
+The first button press emits `Single` immediately. A matching second press emits
+`Double` when its cell, button and modifiers match within the interval.
+Release at the same cell preserves the pending click. Movement to another cell
+or a wheel press cancels it. After a double click, the next press starts a new pair.
+Primary, middle and secondary buttons are supported. Other events emit `NoClick`.
+
 ## Demo and checks
 
 ```sh
@@ -108,11 +117,18 @@ roc build tui/examples/demo.roc --output=tui-demo
 roc tui/tests/terminal.roc
 ```
 
-The demo needs a terminal at least 60 columns by 12 rows. Type, edit with arrow
-keys, press Enter to add a table row, and Ctrl-C to exit. It retains 100 recent
+The demo needs a terminal at least 60 columns by 12 rows. Type, press Enter to
+add a table row, and Ctrl-C to exit. It retains 100 recent
 lines and displays the latest four, with ANSI, indexed and RGB colour samples.
-Click a table row to select it, move the mouse to see coordinates, use the wheel
-over the table to scroll history, or click/drag in the input row to place the cursor.
+Left/Right move the input cursor. Up/Down move the table selection and scroll it
+into view, stopping at the first/last row. With no selection, Up selects the last
+visible row and Down selects the first visible row.
+
+Click a row to select it, double-click to load it into the editor, or right-click
+to show Edit/Cancel actions in the footer. Tab opens those actions for a selected
+row without a mouse. Choose an action with arrows and Enter, or click its label.
+Move the mouse to see coordinates, use the wheel over the table to scroll history,
+or click/drag in the input row to place the cursor.
 The title uses an RGB gradient.
 The Roc terminal harness uses util-linux `script` to exercise a real local PTY
 and verifies that terminal attributes are restored.
