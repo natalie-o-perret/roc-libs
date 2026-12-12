@@ -6,7 +6,9 @@ TomlStrings :: [].{
 	read : List(U8), U64, Version -> Try((Str, U64), Err)
 	read = |bytes, pos, version| {
 		quote = bytes.get(pos) ? |_| InvalidToml(pos)
-		_ = (if (bytes.get(pos + 1) == Ok(quote) and bytes.get(pos + 2) == Ok(quote)) Err(UnsupportedToml(pos)) else Ok({}))?
+		if bytes.get(pos + 1) == Ok(quote) and bytes.get(pos + 2) == Ok(quote) {
+			return Err(UnsupportedToml(pos))
+		}
 		collect(bytes, pos + 1, quote, version, [])
 	}
 }
@@ -40,7 +42,9 @@ escape = |bytes, pos, version| match bytes.get(pos) {
 unicode : List(U8), U64, U64 -> Try((List(U8), U64), TomlStrings.Err)
 unicode = |bytes, pos, count| {
 	digits = bytes.sublist({ start: pos + 1, len: count })
-	_ = (if (digits.len() == count) Ok({}) else Err(InvalidToml(pos)))?
+	if digits.len() != count {
+		return Err(InvalidToml(pos))
+	}
 	text = UnicodeHex.read(digits) ? |_| InvalidToml(pos)
 	Ok((Str.to_utf8(text), pos + 1 + count))
 }

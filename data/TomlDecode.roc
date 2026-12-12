@@ -16,10 +16,19 @@ document = |bytes, start, fields, section, declared, assigned, dotted, version| 
 	match bytes.get(pos) {
 		Err(_) => Ok(fields)
 		Ok('[') => {
-			_ = (if (bytes.get(pos + 1) == Ok('[')) Err(UnsupportedToml(pos)) else Ok({}))?
+			if bytes.get(pos + 1) == Ok('[') {
+				return Err(UnsupportedToml(pos))
+			}
 			(path, next) = TomlLex.key(bytes, TomlLex.horizontal(bytes, pos + 1), [], version)?
-			_ = (if (path.len() < 128) Ok({}) else Err(TooDeep))?
-			_ = (if (bytes.get(next) == Ok(']') and !declared.contains(path) and !dotted.contains(path) and !assigned.any(|parent| TomlTree.prefix(parent, path))) Ok({}) else Err(InvalidToml(pos)))?
+			if path.len() >= 128 {
+				return Err(TooDeep)
+			}
+			if bytes.get(next) != Ok(']') or declared.contains(path) or dotted.contains(path) {
+				return Err(InvalidToml(pos))
+			}
+			if assigned.any(|parent| TomlTree.prefix(parent, path)) {
+				return Err(InvalidToml(pos))
+			}
 			updated = TomlTree.put(fields, path, Object(Dict.empty()), True, pos)?
 			after = line_end(bytes, next + 1)?
 			document(bytes, after, updated, path, declared.append(path), assigned, dotted, version)
@@ -27,8 +36,12 @@ document = |bytes, start, fields, section, declared, assigned, dotted, version| 
 		_ => {
 			(keys, next) = TomlLex.key(bytes, pos, [], version)?
 			path = section.concat(keys)
-			_ = (if (path.len() <= 128) Ok({}) else Err(TooDeep))?
-			_ = (if (bytes.get(next) == Ok('=') and !assigned.any(|parent| TomlTree.prefix(parent, path))) Ok({}) else Err(InvalidToml(pos)))?
+			if path.len() > 128 {
+				return Err(TooDeep)
+			}
+			if bytes.get(next) != Ok('=') or assigned.any(|parent| TomlTree.prefix(parent, path)) {
+				return Err(InvalidToml(pos))
+			}
 			(value, after_value) = TomlValues.read(bytes, TomlLex.horizontal(bytes, next + 1), path.len(), version)?
 			updated = TomlTree.put(fields, path, value, False, pos)?
 			after = line_end(bytes, after_value)?
