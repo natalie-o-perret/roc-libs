@@ -17,7 +17,13 @@ SessionState :: [].{
 			state.history,
 			|logs, item| {
 				chat = Line.parse(item.line).map_ok(|msg| ["PRIVMSG", "NOTICE"].contains(msg.command)).ok_or(False)
-				if (chat and persistent.contains(item.id)) logs.insert(item.id, logs.get(item.id).ok_or([]).append(item.line).take_last(100)) else logs
+				if (chat and persistent.contains(item.id)) logs.insert(
+					item.id,
+					logs.get(item.id)
+						.ok_or([])
+						.append(item.line)
+						.take_last(100),
+				) else logs
 			},
 		)
 		deliveries = out.deliveries.fold(
@@ -37,7 +43,9 @@ SessionState :: [].{
 			join = RoomState.line(RoomState.source(stored.nick), "JOIN", ["#roc"])?
 			names = Room.receive(state.room, member, "NAMES #roc")?
 			topic = Room.receive(state.room, member, "TOPIC #roc")?
-			[join].concat(names.deliveries.map(|item| item.line)).concat(topic.deliveries.map(|item| item.line))
+			[join]
+				.concat(names.deliveries.map(|item| item.line))
+				.concat(topic.deliveries.map(|item| item.line))
 		} else []
 		Ok(joined.concat(state.history.get(member).ok_or([])))
 	}

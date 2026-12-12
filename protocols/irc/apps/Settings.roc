@@ -21,7 +21,13 @@ Settings :: [].{
 	matches = |actual, expected| {
 		left = Str.to_utf8(actual)
 		right = Str.to_utf8(expected)
-		difference = List.repeat(0, 128).map_with_index(|_, index| left.get(index).ok_or(0).bitwise_xor(right.get(index).ok_or(0))).fold(0.U8, |acc, byte| acc.bitwise_or(byte))
+		difference = List.repeat(0, 128)
+			.map_with_index(
+				|_, index| left.get(index)
+					.ok_or(0)
+					.bitwise_xor(right.get(index).ok_or(0)),
+			)
+			.fold(0.U8, |acc, byte| acc.bitwise_or(byte))
 		left.len() == right.len() and right.len() >= 16 and right.len() <= 128 and difference == 0
 	}
 }

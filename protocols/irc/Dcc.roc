@@ -44,8 +44,13 @@ Dcc :: [].{
 
 split_filename : Str -> Try((Str, Str), [Malformed])
 split_filename = |args| match args.starts_with("\"") {
-	True => args.drop_prefix("\"").split_first("\"").map_ok(|{ before, after }| (before, after)).map_err(|_| Malformed)
-	False => args.split_first(" ").map_ok(|{ before, after }| (before, after)).map_err(|_| Malformed)
+	True => args.drop_prefix("\"")
+		.split_first("\"")
+		.map_ok(|{ before, after }| (before, after))
+		.map_err(|_| Malformed)
+	False => args.split_first(" ")
+		.map_ok(|{ before, after }| (before, after))
+		.map_err(|_| Malformed)
 }
 
 quoted : Str -> Str

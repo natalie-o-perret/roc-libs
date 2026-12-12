@@ -11,7 +11,15 @@ import Navigation
 ## util-linux script supplies a local PTY. No remote terminal or network is used.
 main! = |_args| {
 	command = "before=$(stty -g)\n./tui-demo\ncode=$?\n[ \"$(stty -g)\" = \"$before\" ] || exit 99\nprintf 'TTY_RESTORED\\n'\nexit \"$code\""
-	child = Cmd.new("script").args(["-qec", command, "/dev/null"]).env("SHELL", "/bin/sh").stdin(Pipe).stdout(Pipe).stderr(Inherit).timeout(Duration.seconds(15)).output_limit(MaxBytes(65536)).spawn!()?
+	child = Cmd.new("script")
+		.args(["-qec", command, "/dev/null"])
+		.env("SHELL", "/bin/sh")
+		.stdin(Pipe)
+		.stdout(Pipe)
+		.stderr(Inherit)
+		.timeout(Duration.seconds(15))
+		.output_limit(MaxBytes(65536))
+		.spawn!()?
 	result = exercise!(child)
 	finished = match result {
 		Ok(_) => match child.wait!() {

@@ -64,7 +64,16 @@ alphabet = Str.to_utf8("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123
 
 ## The top `count` characters of a 24-bit group.
 push_symbols : List(U8), U32, U64 -> List(U8)
-push_symbols = |out, group, count| [18, 12, 6, 0].take_first(count).fold(out, |acc, shift| acc.append(alphabet.get(group.shr_zf_wrap(shift).bitwise_and(63).to_u64()).ok_or('=')))
+push_symbols = |out, group, count| [18, 12, 6, 0].take_first(count).fold(
+	out,
+	|acc, shift| acc.append(
+		alphabet.get(
+			group.shr_zf_wrap(shift)
+				.bitwise_and(63)
+				.to_u64(),
+		).ok_or('='),
+	),
+)
 
 ## The low `count` bytes of a group, high byte first.
 push_bytes : List(U8), U32, U64 -> List(U8)

@@ -9,7 +9,9 @@ Sha1 :: [].{
 	hash : List(U8) -> List(U8)
 	hash = |message| {
 		start = { a: 0x67452301, b: 0xEFCDAB89, c: 0x98BADCFE, d: 0x10325476, e: 0xC3D2E1F0 }
-		digest = pad(message).chunks_of(64).fold(start, compress)
+		digest = pad(message)
+			.chunks_of(64)
+			.fold(start, compress)
 		[digest.a, digest.b, digest.c, digest.d, digest.e].join_map(BigEndian.u32_bytes)
 	}
 
@@ -27,7 +29,9 @@ pad = |message| {
 	zeros = (119 - len.rem_by(64)).rem_by(64)
 	bit_len = len.times_wrap(8)
 	length_bytes = [56, 48, 40, 32, 24, 16, 8, 0].map(|shift| bit_len.shr_zf_wrap(shift).to_u8_wrap())
-	message.append(0x80).concat(List.repeat(0, zeros)).concat(length_bytes)
+	message.append(0x80)
+		.concat(List.repeat(0, zeros))
+		.concat(length_bytes)
 }
 
 compress : Words, List(U8) -> Words
@@ -45,7 +49,10 @@ schedule = |words| {
 		words
 	else {
 		back = |offset| words.get(count - offset).ok_or(0)
-		mixed = back(3).bitwise_xor(back(8)).bitwise_xor(back(14)).bitwise_xor(back(16))
+		mixed = back(3)
+			.bitwise_xor(back(8))
+			.bitwise_xor(back(14))
+			.bitwise_xor(back(16))
 		schedule(words.append(rotate_left(mixed, 1)))
 	}
 }
@@ -56,10 +63,19 @@ round = |state, word, index| {
 	(mix, constant) = match index.div_trunc_by(20) {
 		0 => (state.b.bitwise_and(state.c).bitwise_or(state.b.bitwise_not().bitwise_and(state.d)), 0x5A827999)
 		1 => (state.b.bitwise_xor(state.c).bitwise_xor(state.d), 0x6ED9EBA1)
-		2 => (state.b.bitwise_and(state.c).bitwise_or(state.b.bitwise_and(state.d)).bitwise_or(state.c.bitwise_and(state.d)), 0x8F1BBCDC)
+		2 => (
+			state.b.bitwise_and(state.c)
+				.bitwise_or(state.b.bitwise_and(state.d))
+				.bitwise_or(state.c.bitwise_and(state.d)),
+			0x8F1BBCDC,
+		)
 		_ => (state.b.bitwise_xor(state.c).bitwise_xor(state.d), 0xCA62C1D6)
 	}
-	next = rotate_left(state.a, 5).plus_wrap(mix).plus_wrap(state.e).plus_wrap(constant).plus_wrap(word)
+	next = rotate_left(state.a, 5)
+		.plus_wrap(mix)
+		.plus_wrap(state.e)
+		.plus_wrap(constant)
+		.plus_wrap(word)
 	{ a: next, b: state.a, c: rotate_left(state.b, 30), d: state.c, e: state.d }
 }
 

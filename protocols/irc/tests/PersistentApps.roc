@@ -9,7 +9,14 @@ import SocketPeer
 PersistentApps :: [].{
 	server! : OsStr => Try({}, _)
 	server! = |program| {
-		child = Cmd.new(program).args(["0"]).clear_envs().env("IRC_ACCOUNTS", "alice=alice-test-token\nbob=bob-private-token\nmallory=mallory-private-token").stdout(Pipe).stderr(Inherit).timeout(Duration.seconds(20)).spawn!()?
+		child = Cmd.new(program)
+			.args(["0"])
+			.clear_envs()
+			.env("IRC_ACCOUNTS", "alice=alice-test-token\nbob=bob-private-token\nmallory=mallory-private-token")
+			.stdout(Pipe)
+			.stderr(Inherit)
+			.timeout(Duration.seconds(20))
+			.spawn!()?
 		result = setup!(child)
 		closed = child.close!()
 		_ = result?
