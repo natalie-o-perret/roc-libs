@@ -9,8 +9,16 @@ Server :: [].{
 	Err : Registration.Err
 	start : Str -> Try(State, Err)
 	start = |server| {
-		valid = Str.to_utf8(server).all(|byte| (byte >= 'a' and byte <= 'z') or (byte >= 'A' and byte <= 'Z') or (byte >= '0' and byte <= '9') or byte == '.' or byte == '-')
-		if (server != "" and server.count_utf8_bytes() <= 63 and valid) Ok({ server, nick: "", user: "", phase: Registering, auth: Unverified, cap_pending: False }) else Err(InvalidConfig)
+		valid = Str.to_utf8(server).all(
+			|byte| (byte >= 'a' and byte <= 'z')
+				or (byte >= 'A' and byte <= 'Z')
+				or (byte >= '0' and byte <= '9')
+				or byte == '.' or byte == '-',
+		)
+		if server == "" or server.count_utf8_bytes() > 63 or !valid {
+			return Err(InvalidConfig)
+		}
+		Ok({ server, nick: "", user: "", phase: Registering, auth: Unverified, cap_pending: False })
 	}
 
 	authorise : State, Bool -> Try(Output, Err)
@@ -20,9 +28,13 @@ Server :: [].{
 
 	receive : State, Str -> Try(Output, Err)
 	receive = |state, text| {
-		_ = (if (state.phase == Closed) Err(Closed) else Ok({}))?
+		if state.phase == Closed {
+			return Err(Closed)
+		}
 		msg = Wire.read(text)?
-		_ = (if (msg.prefix == NoPrefix) Ok({}) else Err(InvalidLine))?
+		if msg.prefix != NoPrefix {
+			return Err(InvalidLine)
+		}
 		out = Registration.output(state)
 		match (msg.command, msg.params) {
 			("QUIT", _) => Ok({ ..out, state: { ..state, phase: Closed } })

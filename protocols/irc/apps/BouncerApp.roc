@@ -9,7 +9,9 @@ import Net
 BouncerApp :: [].{
 	run! : U16, U16, Str, Str => Try({}, _)
 	run! = |listen_port, upstream_port, nick, password| {
-		_ = (if (upstream_port != 0) Ok({}) else Err(InvalidPort))?
+		if upstream_port == 0 {
+			return Err(InvalidPort)
+		}
 		started = Irc.Bouncer.start({ nick, user: "roc", real_name: "roc-libs bouncer" }, "bouncer.local", 100)?
 		upstream = Tcp.connect!("127.0.0.1", upstream_port, { connect_timeout: Duration.seconds(2), io_timeout: Duration.seconds(2) })?.with_line_limit(4608)
 		pass = Irc.format({ command: "PASS", params: [password], prefix: NoPrefix, tags: Dict.empty() })
@@ -23,7 +25,9 @@ BouncerApp :: [].{
 
 register! : Irc.Bouncer.State, Tcp.Connection, Monotonic => Try(Irc.Bouncer.State, _)
 register! = |state, upstream, since| {
-	_ = (if (since.elapsed!().to_millis() >= 10000) Err(RegistrationTimeout) else Ok({}))?
+	if since.elapsed!().to_millis() >= 10000 {
+		return Err(RegistrationTimeout)
+	}
 	match Net.read!(upstream)? {
 		Ended => Err(UpstreamEnded)
 		Idle => register!(state, upstream, since)

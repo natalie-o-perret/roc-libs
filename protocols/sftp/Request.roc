@@ -16,10 +16,14 @@ Request :: [].{
 
 	decode : Wire.Packet -> Try(Info, RequestTypes.DecodeErr)
 	decode = |incoming| {
-		_ = (if ((incoming.kind >= 3 and incoming.kind <= 19) or incoming.kind == 200) Ok({}) else Err(UnsupportedPacket(incoming.kind)))?
+		if !(incoming.kind >= 3 and incoming.kind <= 19) and incoming.kind != 200 {
+			return Err(UnsupportedPacket(incoming.kind))
+		}
 		(id, bytes) = Fields.u32(incoming.payload)?
 		(body, rest) = RequestDecode.read(incoming.kind, bytes)?
-		_ = (if (rest.is_empty()) Ok({}) else Err(TrailingBytes))?
+		if !rest.is_empty() {
+			return Err(TrailingBytes)
+		}
 		_ = RequestLimits.check(body)?
 		Ok({ id, body })
 	}

@@ -28,7 +28,9 @@ Response :: [].{
 				104 => Names.read(bytes).map_ok(|(entries, after)| (Names(entries), after))
 				_ => Ok((ExtendedReply(bytes), []))
 			}?
-			_ = (if (rest.is_empty()) Ok({}) else Err(TrailingBytes))?
+			if !rest.is_empty() {
+				return Err(TrailingBytes)
+			}
 			_ = match body {
 				Handle(value) => Fields.check_handle(value)
 				_ => Ok({})

@@ -38,9 +38,20 @@ main! = |_args| {
 exercise! : Cmd.Child => Try({}, _)
 exercise! = |child| {
 	initial = until!(child, "\u(001b)[12;3H\u(001b)[?25h", [])?
-	_ = (if (initial.contains("\u(001b)[0;1;37;44m") and initial.contains("\u(001b)[0;38;5;208;49m") and initial.contains("\u(001b)[0;38;2;80;180;255;49m")) Ok({}) else Err(MissingColours))?
-	_ = (if (initial.contains("┌${Str.repeat("─", 6)}┬${Str.repeat("─", 51)}┐") and initial.contains("└${Str.repeat("─", 6)}┴${Str.repeat("─", 51)}┘")) Ok({}) else Err(MissingSolidTable))?
-	_ = (if (initial.contains("\u(001b)[?1003h\u(001b)[?1006h") and initial.contains("\u(001b)[0;38;2;80;180;255;49m \u(001b)[0m")) Ok({}) else Err(MissingMouseOrGradient))?
+	colours = ["\u(001b)[0;1;37;44m", "\u(001b)[0;38;5;208;49m", "\u(001b)[0;38;2;80;180;255;49m"]
+	if !colours.all(|code| initial.contains(code)) {
+		return Err(MissingColours)
+	}
+	top = "┌${Str.repeat("─", 6)}┬${Str.repeat("─", 51)}┐"
+	bottom = "└${Str.repeat("─", 6)}┴${Str.repeat("─", 51)}┘"
+	if !initial.contains(top) or !initial.contains(bottom) {
+		return Err(MissingSolidTable)
+	}
+	mouse = initial.contains("\u(001b)[?1003h\u(001b)[?1006h")
+	gradient = initial.contains("\u(001b)[0;38;2;80;180;255;49m \u(001b)[0m")
+	if !mouse or !gradient {
+		return Err(MissingMouseOrGradient)
+	}
 	_ = child.write_bytes!(Str.to_utf8("ac"), Duration.seconds(2))?
 	_ = until!(child, "\u(001b)[2K\u(001b)[0;32;49m> ac\u(001b)[0m", [])?
 	_ = child.write_bytes!([27], Duration.seconds(2))?
@@ -72,7 +83,10 @@ exercise! = |child| {
 	_ = Navigation.run!(child).map_err(|error| NavigationFailed(Str.inspect(error)))?
 	_ = child.write_bytes!([3], Duration.seconds(2))?
 	output = until!(child, "TTY_RESTORED", [])?
-	if (output.contains("\u(001b)[?1003l\u(001b)[?1006l\u(001b)[0m\u(001b)[?25h\u(001b)[?1049l")) Ok({}) else Err(MissingScreenCleanup)
+	if !output.contains("\u(001b)[?1003l\u(001b)[?1006l\u(001b)[0m\u(001b)[?25h\u(001b)[?1049l") {
+		return Err(MissingScreenCleanup)
+	}
+	Ok({})
 }
 
 until! : Cmd.Child, Str, List(U8) => Try(Str, _)

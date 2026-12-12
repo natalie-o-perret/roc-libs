@@ -8,25 +8,25 @@ Wire :: [].{
 	decode = |bytes| {
 		(length, body) = Fields.u32(bytes)?
 		count = length.to_u64()
-		if (count == 0 or count > Fields.max_packet_size)
-			Err(InvalidLength(length))
-		else
-			match body {
-				[kind, .. as payload] if body.len() >= count => Ok({ packet: { kind, payload: payload.take_first(count - 1) }, rest: body.drop_first(count) })
-				_ => Err(Incomplete)
-			}
+		if count == 0 or count > Fields.max_packet_size {
+			return Err(InvalidLength(length))
+		}
+		match body {
+			[kind, .. as payload] if body.len() >= count => Ok({ packet: { kind, payload: payload.take_first(count - 1) }, rest: body.drop_first(count) })
+			_ => Err(Incomplete)
+		}
 	}
 
 	encode : Packet -> Try(List(U8), [TooLarge])
-	encode = |packet|
-		if (packet.payload.len() >= Fields.max_packet_size)
-			Err(TooLarge)
-		else
-			Ok(
-				Fields.bytes32((packet.payload.len() + 1).to_u32_wrap())
-					.append(packet.kind)
-					.concat(packet.payload),
-			)
+	encode = |packet| {
+		if packet.payload.len() >= Fields.max_packet_size {
+			return Err(TooLarge)
+		}
+		bytes = Fields.bytes32((packet.payload.len() + 1).to_u32_wrap())
+			.append(packet.kind)
+			.concat(packet.payload)
+		Ok(bytes)
+	}
 }
 
 expect Wire.encode({ kind: 1, payload: [0, 0, 0, 3] }) == Ok([0, 0, 0, 5, 1, 0, 0, 0, 3])

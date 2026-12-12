@@ -18,10 +18,14 @@ Attributes :: [].{
 
 	read_packet : Wire.Packet -> Try({ id : U32, attrs : Info }, [WrongType(U8), Incomplete, UnsupportedFlags(U32), TrailingBytes])
 	read_packet = |incoming| {
-		_ = (if (incoming.kind == 105) Ok({}) else Err(WrongType(incoming.kind)))?
+		if incoming.kind != 105 {
+			return Err(WrongType(incoming.kind))
+		}
 		(id, rest) = Fields.u32(incoming.payload)?
 		(attrs, after) = decode(rest)?
-		_ = (if (after.is_empty()) Ok({}) else Err(TrailingBytes))?
+		if !after.is_empty() {
+			return Err(TrailingBytes)
+		}
 		Ok({ id, attrs })
 	}
 

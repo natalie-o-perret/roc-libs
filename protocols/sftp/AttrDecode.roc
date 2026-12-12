@@ -7,7 +7,9 @@ AttrDecode :: [].{
 	read : List(U8) -> Try((AttrTypes.Info, List(U8)), [Incomplete, UnsupportedFlags(U32)])
 	read = |bytes| {
 		(flags, rest) = Fields.u32(bytes)?
-		_ = (if (flags.bitwise_and(0x7FFFFFF0) == 0) Ok({}) else Err(UnsupportedFlags(flags)))?
+		if flags.bitwise_and(0x7FFFFFF0) != 0 {
+			return Err(UnsupportedFlags(flags))
+		}
 		(size, after_size) = optional(flags, 1, rest, Fields.u64)?
 		(owner, after_owner) = optional(flags, 2, after_size, read_owner)?
 		(permissions, after_mode) = optional(flags, 4, after_owner, Fields.u32)?

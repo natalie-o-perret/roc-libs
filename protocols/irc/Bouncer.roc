@@ -22,8 +22,12 @@ Bouncer :: [].{
 
 	attach : State -> Try(Output, Err)
 	attach = |state| {
-		_ = (if (state.downstream == Detached) Ok({}) else Err(AlreadyAttached))?
-		_ = (if (state.upstream.phase == Ready) Ok({}) else Err(NotReady))?
+		if state.downstream != Detached {
+			return Err(AlreadyAttached)
+		}
+		if state.upstream.phase != Ready {
+			return Err(NotReady)
+		}
 		Ok(BouncerState.output({ ..state, downstream: Attached(Server.start(state.server)?) }))
 	}
 	detach : State -> State
@@ -63,7 +67,7 @@ Bouncer :: [].{
 		Ok({ ..BouncerState.output(updated), upstream: client.send, downstream: if (active and visible) [plain] else [] })
 	}
 	disconnect : State -> Output
-	disconnect = |state| { ..BouncerState.output({ ..detach(state), upstream: Client.disconnect(state.upstream), channels: Dict.empty() }), downstream: if (state.downstream != Detached) ["ERROR :Upstream disconnected"] else [], close: state.downstream != Detached }
+	disconnect = BouncerState.disconnect
 }
 
 base = { upstream: { nick: "nick", phase: Ready }, downstream: Detached, server: "bouncer.local", channels: Dict.from_list([("#roc", "#Roc")]), history: [], limit: 2 }

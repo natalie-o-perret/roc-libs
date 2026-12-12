@@ -9,11 +9,15 @@ Screen :: [].{
 	frame = |size, lines, cursor| styled_frame(size, lines.map(|line| [Style.span(line, {})]), cursor)
 	styled_frame : Size, List(List(Style.Span)), [Hidden, At({ x : U64, y : U64 })] -> Try(Frame, [InvalidSize, InvalidCursor])
 	styled_frame = |size, lines, cursor| {
-		_ = (if (size.width > 0 and size.width <= 512 and size.height > 0 and size.height <= 256) Ok({}) else Err(InvalidSize))?
-		_ = match cursor {
-			Hidden => Ok({})
-			At(pos) => if (pos.x < size.width and pos.y < size.height) Ok({}) else Err(InvalidCursor)
-		}?
+		if size.width == 0 or size.width > 512 or size.height == 0 or size.height > 256 {
+			return Err(InvalidSize)
+		}
+		match cursor {
+			At(pos) if pos.x >= size.width or pos.y >= size.height => {
+				return Err(InvalidCursor)
+			}
+			_ => {}
+		}
 		rows = List.repeat("", size.height).map_with_index(
 			|_, index| {
 				Style.line(lines.get(index).ok_or([]), size.width)
@@ -54,6 +58,7 @@ Screen :: [].{
 small = { width: 4, height: 2 }
 expect Screen.frame(small, ["abcdef", "\u(001b)[31m"], Hidden).map_ok(|frame| frame.rows) == Ok(["abcd", "?[31"])
 expect Screen.frame({ width: 0, height: 2 }, [], Hidden) == Err(InvalidSize)
+expect Screen.frame({ width: 0, height: 2 }, [], At({ x: U64.highest, y: 0 })) == Err(InvalidSize)
 expect Screen.frame({ width: 513, height: 2 }, [], Hidden) == Err(InvalidSize)
 expect Screen.frame(small, [], At({ x: 4, y: 0 })) == Err(InvalidCursor)
 expect Screen.frame(small, [], Hidden).map_ok(|frame| Screen.render(First, frame)) == Ok("\u(001b)[?25l\u(001b)[0m\u(001b)[2J\u(001b)[1;1H\u(001b)[2K\u(001b)[2;1H\u(001b)[2K")

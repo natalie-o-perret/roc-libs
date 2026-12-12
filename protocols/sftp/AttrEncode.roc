@@ -34,10 +34,12 @@ AttrEncode :: [].{
 			.concat(times)
 		match info.extended {
 			Absent => Ok(out)
-			Present(pairs) => if (pairs.len() > Fields.max_packet_size // 8)
-				Err(TooLarge)
-			else
+			Present(pairs) => {
+				if pairs.len() > Fields.max_packet_size // 8 {
+					return Err(TooLarge)
+				}
 				Pairs.write(out.concat(Fields.bytes32(pairs.len().to_u32_wrap())), pairs)
+			}
 		}
 	}
 }

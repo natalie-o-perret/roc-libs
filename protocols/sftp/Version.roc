@@ -8,7 +8,9 @@ Version :: [].{
 
 	read : Wire.Packet -> Try(Info, [WrongType(U8), Incomplete])
 	read = |incoming| {
-		_ = (if (incoming.kind == 1 or incoming.kind == 2) Ok({}) else Err(WrongType(incoming.kind)))?
+		if incoming.kind != 1 and incoming.kind != 2 {
+			return Err(WrongType(incoming.kind))
+		}
 		(version, rest) = Fields.u32(incoming.payload)?
 		extensions = Pairs.read(rest)?
 		Ok({ version, extensions })
