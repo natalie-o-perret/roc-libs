@@ -8,15 +8,15 @@ XmlEncode :: [].{
 	write = |document| write_version(document, V1_0)
 	write_version : XmlNode.Document, XmlNode.Version -> Try(Str, [InvalidXmlValue, TooDeep])
 	write_version = |document, version| {
-		_ = (if (version == V1_1 and !document.declaration) Err(InvalidXmlValue) else Ok({}))?
-		_ = (
-			if (
-				match document.root {
-					Element(_) => True
-					_ => False
-				}
-			) Ok({}) else Err(InvalidXmlValue)
-		)?
+		if version == V1_1 and !document.declaration {
+			return Err(InvalidXmlValue)
+		}
+		match document.root {
+			Element(_) => {}
+			_ => {
+				return Err(InvalidXmlValue)
+			}
+		}
 		_ = document.before.concat(document.after).fold_try(
 			{},
 			|_, item| match item {
@@ -30,7 +30,11 @@ XmlEncode :: [].{
 		after = document.after.map_try(|item| node(item, 0, version))?
 		number = if (version == V1_1) "1.1" else "1.0"
 		declaration = if (document.declaration) "<?xml version=\"${number}\" encoding=\"UTF-8\"?>" else ""
-		Ok(declaration.concat(Str.join_with(before, "")).concat(root).concat(Str.join_with(after, "")))
+		text = declaration
+			.concat(Str.join_with(before, ""))
+			.concat(root)
+			.concat(Str.join_with(after, ""))
+		Ok(text)
 	}
 }
 
@@ -43,7 +47,9 @@ node = |value, depth, version| match value {
 			|(seen, out), (key, text)| {
 				_ = name(key)?
 				encoded = XmlEscape.write(text, True, version)?
-				_ = (if (!seen.contains(key)) Ok({}) else Err(InvalidXmlValue))?
+				if seen.contains(key) {
+					return Err(InvalidXmlValue)
+				}
 				Ok((seen.append(key), "${out} ${key}=\"${encoded}\""))
 			},
 		)?
@@ -54,13 +60,24 @@ node = |value, depth, version| match value {
 	Text(text) => XmlEscape.write(text, False, version)
 	Comment(text) => {
 		_ = chars(text, version)?
-		if (text.contains("--") or text.ends_with("-") or normalised(text, version)) Err(InvalidXmlValue) else Ok("<!--${text}-->")
+		if text.contains("--") or text.ends_with("-") or normalised(text, version) {
+			return Err(InvalidXmlValue)
+		}
+		Ok("<!--${text}-->")
 	}
 	Instruction(value_pi) => {
 		_ = name(value_pi.target)?
 		_ = chars(value_pi.data, version)?
 		leading_space = XmlLex.space(Str.to_utf8(value_pi.data), 0) > 0
-		if (XmlLex.reserved(value_pi.target) or value_pi.data.contains("?>") or normalised(value_pi.data, version) or leading_space) Err(InvalidXmlValue) else Ok("<?${value_pi.target}${if (value_pi.data == "") "" else " "}${value_pi.data}?>")
+		invalid = XmlLex.reserved(value_pi.target)
+			or value_pi.data.contains("?>")
+			or normalised(value_pi.data, version)
+			or leading_space
+		if invalid {
+			return Err(InvalidXmlValue)
+		}
+		space = if (value_pi.data == "") "" else " "
+		Ok("<?${value_pi.target}${space}${value_pi.data}?>")
 	}
 }
 
@@ -68,7 +85,10 @@ name : Str -> Try({}, [InvalidXmlValue])
 name = |text| {
 	bytes = Str.to_utf8(text)
 	(_, end) = XmlLex.name(bytes, 0) ? |_| InvalidXmlValue
-	if (end == bytes.len()) Ok({}) else Err(InvalidXmlValue)
+	if end != bytes.len() {
+		return Err(InvalidXmlValue)
+	}
+	Ok({})
 }
 
 chars : Str, XmlNode.Version -> Try({}, [InvalidXmlValue])

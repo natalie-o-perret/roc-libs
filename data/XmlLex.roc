@@ -14,13 +14,23 @@ XmlLex :: [].{
 	name : List(U8), U64 -> Try((Str, U64), XmlNode.Err)
 	name = |bytes, pos| {
 		(code, next) = XmlChars.point(bytes, pos)?
-		_ = (if (XmlChars.name_start(code)) Ok({}) else Err(InvalidXml(pos)))?
+		if !XmlChars.name_start(code) {
+			return Err(InvalidXml(pos))
+		}
 		end = name_end(bytes, next)
 		Ok((Str.from_utf8_lossy(bytes.sublist({ start: pos, len: end - pos })), end))
 	}
 
 	until : List(U8), U64, Str -> Try(U64, XmlNode.Err)
-	until = |bytes, pos, token| if (starts(bytes, pos, token)) Ok(pos) else if (pos >= bytes.len()) Err(InvalidXml(pos)) else until(bytes, pos + 1, token)
+	until = |bytes, pos, token| {
+		if starts(bytes, pos, token) {
+			return Ok(pos)
+		}
+		if pos >= bytes.len() {
+			return Err(InvalidXml(pos))
+		}
+		until(bytes, pos + 1, token)
+	}
 
 	reserved : Str -> Bool
 	reserved = |target| Str.to_utf8(target).map(|byte| if (byte >= 'A' and byte <= 'Z') byte + 32 else byte) == ['x', 'm', 'l']

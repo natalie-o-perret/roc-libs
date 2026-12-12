@@ -39,7 +39,9 @@ numeric = |token, pos, version| {
 		['x', .. as rest] => (16.U32, rest)
 		_ => (10, token)
 	}
-	_ = (if (!digits.is_empty()) Ok({}) else Err(InvalidXml(pos)))?
+	if digits.is_empty() {
+		return Err(InvalidXml(pos))
+	}
 	code = digits.fold_try(
 		0.U32,
 		|acc, byte| {
@@ -49,9 +51,14 @@ numeric = |token, pos, version| {
 				_ if radix == 16 and byte >= 'A' and byte <= 'F' => Ok(byte - 'A' + 10)
 				_ => Err(InvalidXml(pos))
 			}?
-			if (acc > (0x10FFFF - value.to_u32()) // radix) Err(InvalidXml(pos)) else Ok(acc * radix + value.to_u32())
+			if acc > (0x10FFFF - value.to_u32()) // radix {
+				return Err(InvalidXml(pos))
+			}
+			Ok(acc * radix + value.to_u32())
 		},
 	)?
-	_ = (if (XmlChars.valid(code, version)) Ok({}) else Err(InvalidXml(pos)))?
+	if !XmlChars.valid(code, version) {
+		return Err(InvalidXml(pos))
+	}
 	Str.from_utf32_be([24, 16, 8, 0].map(|shift| code.shr_zf_wrap(shift).to_u8_wrap())).map_err(|_| InvalidXml(pos))
 }

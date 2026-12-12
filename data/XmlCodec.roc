@@ -92,3 +92,7 @@ expect [1.U32, 8, 11, 12, 14, 31, 127, 132, 134, 159].map(
 		Ok(XmlCodec.validate("<?xml version='1.1'?><a>${character}</a>", V1_1).is_err())
 	},
 ).all(|result| result == Ok(True))
+expect XmlCodec.decode("<![CDAT") == Err(UnsupportedXml(0))
+expect XmlCodec.decode("<?xml?>") == Err(InvalidXml(0))
+expect XmlCodec.decode("<!bad>\u(0000)") == Err(InvalidXml(6))
+expect XmlCodec.validate(Str.repeat("<a>", 128).concat("<bad name>"), V1_0) == Err(TooDeep)

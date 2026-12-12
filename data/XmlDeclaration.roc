@@ -6,26 +6,42 @@ XmlDeclaration :: [].{
 	read : List(U8), XmlNode.Version -> Try((Bool, U64), XmlNode.Err)
 	read = |bytes, expected| {
 		start = if (XmlLex.starts(bytes, 0, "\u(FEFF)")) 3 else 0
-		if XmlLex.starts(bytes, start, "<?xml") and XmlLex.space(bytes, start + 5) > start + 5 {
-			(attributes, next, ending) = XmlAttrs.read(bytes, start + 5, [], expected)?
-			header = Str.from_utf8_lossy(bytes.sublist({ start, len: next - start }))
-			_ = (if (ending == Declaration and !header.contains("&") and !header.contains("\u(0085)") and !header.contains("\u(2028)")) Ok({}) else Err(InvalidXml(start)))?
-			(number, rest) = match attributes {
-				[("version", value), .. as tail_attrs] => (value, tail_attrs)
-				_ => {
-					return Err(InvalidXml(start))
-				}
+		present = XmlLex.starts(bytes, start, "<?xml") and XmlLex.space(bytes, start + 5) > start + 5
+		if !present {
+			return missing(expected, start)
+		}
+		(attributes, next, ending) = XmlAttrs.read(bytes, start + 5, [], expected)?
+		header = Str.from_utf8_lossy(bytes.sublist({ start, len: next - start }))
+		if ending != Declaration {
+			return Err(InvalidXml(start))
+		}
+		invalid_text = header.contains("&") or header.contains("\u(0085)") or header.contains("\u(2028)")
+		if invalid_text {
+			return Err(InvalidXml(start))
+		}
+		(number, rest) = match attributes {
+			[("version", value), .. as tail_attrs] => (value, tail_attrs)
+			_ => {
+				return Err(InvalidXml(start))
 			}
-			declared = match number {
-				"1.0" => Ok(V1_0)
-				"1.1" => Ok(V1_1)
-				_ => Err(UnsupportedXmlVersion(number))
-			}?
-			_ = (if (declared == expected) Ok({}) else Err(XmlVersionMismatch({ expected, declared })))?
-			_ = tail(rest, start)?
-			Ok((True, start))
-		} else if (expected == V1_1) Err(XmlVersionMismatch({ expected, declared: V1_0 })) else Ok((False, start))
+		}
+		declared = match number {
+			"1.0" => Ok(V1_0)
+			"1.1" => Ok(V1_1)
+			_ => Err(UnsupportedXmlVersion(number))
+		}?
+		if declared != expected {
+			return Err(XmlVersionMismatch({ expected, declared }))
+		}
+		_ = tail(rest, start)?
+		Ok((True, start))
 	}
+}
+
+missing : XmlNode.Version, U64 -> Try((Bool, U64), XmlNode.Err)
+missing = |expected, start| match expected {
+	V1_0 => Ok((False, start))
+	V1_1 => Err(XmlVersionMismatch({ expected, declared: V1_0 }))
 }
 
 tail : List((Str, Str)), U64 -> Try({}, XmlNode.Err)

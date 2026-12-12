@@ -21,18 +21,21 @@ XmlDecode :: [].{
 
 top : List(U8), U64, List(XmlNode), [Absent, Present(XmlNode)], List(XmlNode), XmlNode.Version -> Try((List(XmlNode), XmlNode, List(XmlNode)), XmlNode.Err)
 top = |bytes, pos, before, root, after, version| {
-	if (pos >= bytes.len()) match root {
-		Present(value) => Ok((before, value, after))
-		_ => Err(InvalidXml(pos))
-	} else {
-		_ = (if (XmlLex.starts(bytes, pos, "<![CDATA[")) Err(InvalidXml(pos)) else Ok({}))?
-		(item, next) = XmlRead.node(bytes, pos, 0, version)?
-		match (item, root) {
-			(Element(_), Absent) => top(bytes, next, before, Present(item), after, version)
-			(Element(_), _) => Err(InvalidXml(pos))
-			(Text(_), _) if XmlLex.space(bytes, pos) != next => Err(InvalidXml(pos))
-			(_, Absent) => top(bytes, next, before.append(item), root, after, version)
-			_ => top(bytes, next, before, root, after.append(item), version)
+	if pos >= bytes.len() {
+		return match root {
+			Present(value) => Ok((before, value, after))
+			_ => Err(InvalidXml(pos))
 		}
+	}
+	if XmlLex.starts(bytes, pos, "<![CDATA[") {
+		return Err(InvalidXml(pos))
+	}
+	(item, next) = XmlRead.node(bytes, pos, 0, version)?
+	match (item, root) {
+		(Element(_), Absent) => top(bytes, next, before, Present(item), after, version)
+		(Element(_), _) => Err(InvalidXml(pos))
+		(Text(_), _) if XmlLex.space(bytes, pos) != next => Err(InvalidXml(pos))
+		(_, Absent) => top(bytes, next, before.append(item), root, after, version)
+		_ => top(bytes, next, before, root, after.append(item), version)
 	}
 }
