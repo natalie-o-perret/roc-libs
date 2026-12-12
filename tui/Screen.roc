@@ -69,6 +69,7 @@ expect match (Screen.frame(small, ["old"], Hidden), Screen.frame({ width: 3, hei
 expect Screen.frame({ width: 1, height: 257 }, [], Hidden) == Err(InvalidSize)
 expect Screen.frame(small, [], At({ x: 0, y: 2 })) == Err(InvalidCursor)
 expect Screen.styled_frame(small, [[Style.span("abcdef", { fg: Red })]], Hidden).map_ok(|frame| frame.rows) == Ok(["\u(001b)[0;31;49mabcd\u(001b)[0m", ""])
+expect Screen.frame(small, ["┌──┐extra", "│é\u(001b)│"], Hidden).map_ok(|frame| frame.rows) == Ok(["┌──┐", "│??│"])
 expect match (Screen.styled_frame(small, [[Style.span("same", { fg: Red })]], Hidden), Screen.styled_frame(small, [[Style.span("same", { fg: Blue })]], Hidden)) {
 	(Ok(before), Ok(after)) => Screen.render(After(before), after) == "\u(001b)[?25l\u(001b)[0m\u(001b)[1;1H\u(001b)[2K\u(001b)[0;34;49msame\u(001b)[0m"
 	_ => False

@@ -25,11 +25,11 @@ Style :: [].{
 			{ left: width, out: "" },
 			|state, item| {
 				if (state.left == 0) state else {
-					bytes = Str.to_utf8(Text.cells(item.text)).take_first(state.left)
-					text = Str.from_utf8_lossy(bytes)
+					cells = Text.cells(item.text).take_first(state.left)
+					text = Str.join_with(cells, "")
 					styled = item.style.fg != Default or item.style.bg != Default or item.style.bold or item.style.underline
-					part = if (styled and !bytes.is_empty()) "${sgr(item.style)}${text}\u(001b)[0m" else text
-					{ left: state.left - bytes.len(), out: state.out.concat(part) }
+					part = if (styled and !cells.is_empty()) "${sgr(item.style)}${text}\u(001b)[0m" else text
+					{ left: state.left - cells.len(), out: state.out.concat(part) }
 				}
 			},
 		).out
@@ -66,3 +66,5 @@ expect [Black, Red, Green, Yellow, Blue, Magenta, Cyan, White].map_with_index(|v
 expect Style.gradient("abc", (255, 0, 0), (0, 0, 255)).map(|item| item.style.fg) == [Rgb(255, 0, 0), Rgb(127, 0, 127), Rgb(0, 0, 255)]
 expect Style.gradient("", (0, 0, 0), (255, 255, 255)) == []
 expect Style.gradient("é", (1, 2, 3), (4, 5, 6)).map(|item| (item.text, item.style.fg)) == [("é", Rgb(1, 2, 3))]
+expect Style.line([Style.span("┌──┐", {})], 3) == "┌──"
+expect Style.line([Style.span("│", { fg: Red }), Style.span("x│", {})], 2) == "\u(001b)[0;31;49m│\u(001b)[0mx"

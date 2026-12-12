@@ -19,7 +19,7 @@ Demo :: [].{
 				[Tui.Style.span(number, if (selected) { fg: White, bg: Blue } else { fg: Indexed(244) }), Tui.Style.span(recent.get(index).ok_or(""), if (selected) { fg: White, bg: Blue } else { fg: Green })]
 			},
 		)
-		table = Tui.Table.view([{ title: "#", width: 4, align: Right }, { title: "Message", width: 49 }], rows)?
+		table = Tui.Table.solid([{ title: "#", width: 4, align: Right }, { title: "Message", width: 49 }], rows)?
 		banner = Tui.Style.gradient(" roc-libs | colours + tables ", (80, 180, 255), (255, 80, 180)).concat([Tui.Style.span(" mouse ${Str.repeat(" ", 24)}", { fg: White, bg: Blue, bold: True })])
 		palette = [Tui.Style.span("ANSI ", { fg: Red }), Tui.Style.span("256 ", { fg: Indexed(208) }), Tui.Style.span("RGB ", { fg: Rgb(80, 180, 255) }), Tui.Style.span("| click / wheel | enter adds | ctrl-c quits", {})]
 		pointer = match state.pointer {

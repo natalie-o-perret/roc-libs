@@ -39,10 +39,10 @@ Editor :: [].{
 	## Horizontal scrolling leaves the cursor inside the input row, even at its end.
 	view : State, U64 -> { text : Str, cursor : U64 }
 	view = |state, width| {
-		chars = Text.chars(state.text)
+		chars = Text.cells(state.text)
 		cursor = state.cursor.min(chars.len())
 		start = if (width > 0 and cursor >= width) cursor - width + 1 else 0
-		{ text: Text.cells(Str.join_with(chars.drop_first(start).take_first(width), "")), cursor: if (width == 0) 0 else cursor - start }
+		{ text: Str.join_with(chars.drop_first(start).take_first(width), ""), cursor: if (width == 0) 0 else cursor - start }
 	}
 
 	## Position the cursor at a visible column in a horizontally scrolled input row.
@@ -68,3 +68,4 @@ expect Editor.view({ text: "abcdef", cursor: 0 }, 0) == { text: "", cursor: 0 }
 expect Editor.click({ text: "abcdef", cursor: 6 }, 4, 0).cursor == 3
 expect Editor.click({ text: "aé🙂", cursor: 3 }, 10, 1).cursor == 1
 expect Editor.click({ text: "a", cursor: 1 }, 0, U64.highest).cursor == 1
+expect Editor.view({ text: "┌──┐", cursor: 4 }, 3) == { text: "─┐", cursor: 2 }

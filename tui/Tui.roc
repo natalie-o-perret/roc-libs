@@ -5,6 +5,7 @@ import Screen
 import Style
 import Table
 import Mouse
+import Text
 
 Tui :: [].{
 	Keys : Keys
@@ -51,11 +52,11 @@ expect {
 	one_byte == Keys.feed(Keys.empty, bytes)
 }
 expect {
-	state = Editor.update(Editor.empty, Text("aé🙂"))
+	state = Editor.update(Editor.empty, Text("aé🙂┌─┐"))
 	[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].all(
 		|width| {
 			view = Editor.view(state, width)
-			view.text.count_utf8_bytes() <= width and (width == 0 or view.cursor < width)
+			Text.chars(view.text).len() <= width and (width == 0 or view.cursor < width)
 		},
 	)
 }

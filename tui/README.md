@@ -38,8 +38,10 @@ Text stays UTF-8, cursor positions count scalars, not grapheme clusters.
 Build frames with `Screen.frame(size, lines, cursor)`, not hand-edited row records.
 Dimensions must be 1-512 columns and 1-256 rows. Cursor positions are zero-based.
 Lines are clipped, missing rows are empty, and extra rows are ignored.
-Controls and non-ASCII scalars display as `?`, preserving predictable cell widths.
-Original editor text is not replaced. Full Unicode widths are not implemented.
+ASCII and the eleven narrow box-drawing glyphs used by solid tables are rendered.
+Controls and other Unicode scalars display as `?`. Original editor text is not
+replaced. Full Unicode widths are not implemented, and box glyphs must occupy
+one column in the terminal.
 
 Write `Screen.enter` once to enter the alternate screen.
 `Screen.render(First, frame)` clears and paints it. Subsequent calls take
@@ -59,7 +61,7 @@ Actual colour support and palette appearance depend on the terminal.
 
 ```roc
 heading = Tui.Style.span("Users", { fg: Cyan, bold: True })
-grid = Tui.Table.view(
+grid = Tui.Table.solid(
     [{ title: "Name", width: 12 }, { title: "Count", width: 5, align: Right }],
     [[Tui.Style.span("alice", { fg: Green }), Tui.Style.span("7", {})]],
 )?
@@ -68,6 +70,8 @@ frame = Tui.Screen.styled_frame({ width: 24, height: 8 }, [[heading]].concat(gri
 
 Table widths count cell content, with an extra three columns per column plus one
 for borders. Cells are clipped and padded, and alignment defaults to `Left`.
+`Table.solid` uses connected Unicode borders, including header junctions and
+distinct top/bottom corners. `Table.view` keeps the original ASCII fallback.
 Every row must match the column count. Tables fit within 512 columns and 256 rows.
 The heading row is bold. Each data cell keeps its own style, including padding.
 `styled_frame` clips visible cells before emitting styles. Styles reset after each

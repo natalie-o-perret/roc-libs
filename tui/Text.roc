@@ -13,19 +13,18 @@ Text :: [].{
 		)
 		if (out.current.is_empty()) out.parts else out.parts.append(Str.from_utf8_lossy(out.current))
 	}
-	# shortcut: one ASCII cell per scalar, add Unicode width tables before rendering wide or combining glyphs.
-	cells : Str -> Str
-	cells = |text| Str.join_with(
-		chars(text).map(
-			|char| {
-				bytes = Str.to_utf8(char)
-				if (bytes.len() == 1 and bytes.first().ok_or(0) >= 32 and bytes.first().ok_or(0) <= 126) char else "?"
-			},
-		),
-		"",
+	# shortcut: only ASCII and narrow box-drawing glyphs, add Unicode width tables before rendering wide or combining glyphs.
+	cells : Str -> List(Str)
+	cells = |text| chars(text).map(
+		|char| {
+			bytes = Str.to_utf8(char)
+			ascii = bytes.len() == 1 and bytes.first().ok_or(0) >= 32 and bytes.first().ok_or(0) <= 126
+			if (ascii or "─│┌┐└┘├┤┬┴┼".contains(char)) char else "?"
+		},
 	)
 }
 
 expect Text.chars("aé🙂") == ["a", "é", "🙂"]
 expect Text.chars("") == []
-expect Text.cells("é🙂e\u(0301)\u(001b)[31m\n\u(009b)") == "??e??[31m??"
+expect Str.join_with(Text.cells("é🙂e\u(0301)\u(001b)[31m\n\u(009b)"), "") == "??e??[31m??"
+expect Text.cells("┌─┬┐│├┼┤└┴┘") == ["┌", "─", "┬", "┐", "│", "├", "┼", "┤", "└", "┴", "┘"]
