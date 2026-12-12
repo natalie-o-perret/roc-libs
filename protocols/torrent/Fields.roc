@@ -64,7 +64,11 @@ str_of = |value| match value {
 	_ => []
 }
 
-sample = Dict.from_list([(Str.to_utf8("n"), Integer(3)), (Str.to_utf8("s"), ByteString(Str.to_utf8("hi"))), (Str.to_utf8("l"), List([List([ByteString(Str.to_utf8("a")), Integer(1)]), Integer(2)]))])
+sample = Dict.from_list([
+	(Str.to_utf8("n"), Integer(3)),
+	(Str.to_utf8("s"), ByteString(Str.to_utf8("hi"))),
+	(Str.to_utf8("l"), List([List([ByteString(Str.to_utf8("a")), Integer(1)]), Integer(2)])),
+])
 
 expect Fields.int(sample, "n") == Ok(3)
 expect Fields.int(sample, "s") == Err(WrongType("s"))

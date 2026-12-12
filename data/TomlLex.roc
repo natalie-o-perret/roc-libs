@@ -68,6 +68,9 @@ comment = |bytes, pos| match bytes.get(pos) {
 
 bare_end : List(U8), U64 -> U64
 bare_end = |bytes, pos| match bytes.get(pos) {
-	Ok(byte) if (byte >= 'a' and byte <= 'z') or (byte >= 'A' and byte <= 'Z') or (byte >= '0' and byte <= '9') or byte == '_' or byte == '-' => bare_end(bytes, pos + 1)
+	Ok(byte) if (byte >= 'a' and byte <= 'z')
+		or (byte >= 'A' and byte <= 'Z')
+		or (byte >= '0' and byte <= '9')
+		or byte == '_' or byte == '-' => bare_end(bytes, pos + 1)
 	_ => pos
 }

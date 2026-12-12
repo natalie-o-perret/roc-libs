@@ -15,7 +15,8 @@ main! = |os_args| {
 	bencoded = bencode_of(300_000 + extra)
 	value = Torrent.decode(bencoded) ? |_| BadInput
 	data = List.repeat(0, 4 * 1024 * 1024 + extra).map_with_index(|_, index| (index * 131).to_u8_wrap())
-	stream = List.repeat(Torrent.encode_message(Piece({ index: 0, begin: 0, data: List.repeat(7, 16384 + extra) })), 1000).join()
+	message = Torrent.encode_message(Piece({ index: 0, begin: 0, data: List.repeat(7, 16384 + extra) }))
+	stream = List.repeat(message, 1000).join()
 	Measure.time!("Torrent.decode (bencode)", bencoded.len(), 5, || Torrent.decode(bencoded).map_ok(|_| 1).ok_or(0))?
 	Measure.time!("Torrent.encode (bencode)", bencoded.len(), 5, || Torrent.encode(value).len())?
 	Measure.time!("Piece store + verify (SHA-1)", data.len(), 5, || download(data))?
@@ -25,15 +26,24 @@ main! = |os_args| {
 ## A list of small dicts like a tracker's, about 37 bytes each.
 bencode_of : U64 -> List(U8)
 bencode_of = |count| {
-	items = Str.join_with(List.repeat(0, count).map_with_index(|_, index| "d4:name${index.to_str().count_utf8_bytes().to_str()}:${index.to_str()}4:sizei${index.to_str()}ee"), "")
-	Str.to_utf8("l${items}e")
+	items = List.repeat(0, count).map_with_index(
+		|_, index| {
+			text = index.to_str()
+			length = text.count_utf8_bytes().to_str()
+			"d4:name${length}:${text}4:sizei${text}ee"
+		},
+	)
+	Str.to_utf8("l${Str.join_with(items, "")}e")
 }
 
 ## Store every 16 KiB block of a 4 MiB piece, then check its SHA-1.
 download : List(U8) -> U64
 download = |data| {
 	hash = List.repeat(0, 20)
-	stored = data.chunks_of(16384).fold_with_index(Torrent.piece(0, hash, data.len()), |piece, block, index| piece.store((index * 16384).to_u32_wrap(), block).ok_or(piece))
+	stored = data.chunks_of(16384).fold_with_index(
+		Torrent.piece(0, hash, data.len()),
+		|piece, block, index| piece.store((index * 16384).to_u32_wrap(), block).ok_or(piece),
+	)
 	match stored.verify() {
 		Err(HashMismatch) => data.len()
 		_ => 0

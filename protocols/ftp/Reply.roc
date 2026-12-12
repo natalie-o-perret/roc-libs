@@ -17,7 +17,13 @@ Reply := { code : U16, lines : List(Str) }.{
 	format : Reply -> Str
 	format = |reply| {
 		last = reply.lines.len().minus_saturated(1)
-		Str.join_with(reply.lines.map_with_index(|text, index| "${reply.code.to_str()}${if (index == last) " " else "-"}${text}\r\n"), "")
+		lines = reply.lines.map_with_index(
+			|text, index| {
+				separator = if (index == last) " " else "-"
+				"${reply.code.to_str()}${separator}${text}\r\n"
+			},
+		)
+		Str.join_with(lines, "")
 	}
 
 	## RFC 959's 5 classes, from the 1st digit.
@@ -54,13 +60,21 @@ line_at = |buffer| match buffer.find_first_index(|byte| byte == '\n') {
 
 split : Str -> Try((U16, U8, Str), [NotAReplyLine])
 split = |line| match Str.to_utf8(line) {
-	[hundreds, tens, units, separator, .. as text] if separator == ' ' or separator == '-' => code_of([hundreds, tens, units]).map_ok(|code| (code, separator, Str.from_utf8_lossy(text)))
+	[hundreds, tens, units, separator, .. as text] if separator == ' ' or separator == '-' => {
+		code = code_of([hundreds, tens, units])?
+		Ok((code, separator, Str.from_utf8_lossy(text)))
+	}
 	[hundreds, tens, units] => code_of([hundreds, tens, units]).map_ok(|code| (code, ' ', ""))
 	_ => Err(NotAReplyLine)
 }
 
 code_of : List(U8) -> Try(U16, [NotAReplyLine])
-code_of = |digits| if (digits.all(|byte| byte >= '0' and byte <= '9')) U16.from_str(Str.from_utf8_lossy(digits)).map_err(|_| NotAReplyLine) else Err(NotAReplyLine)
+code_of = |digits| {
+	if !digits.all(|byte| byte >= '0' and byte <= '9') {
+		return Err(NotAReplyLine)
+	}
+	U16.from_str(Str.from_utf8_lossy(digits)).map_err(|_| NotAReplyLine)
+}
 
 read_str = |text| Reply.read(Str.to_utf8(text))
 

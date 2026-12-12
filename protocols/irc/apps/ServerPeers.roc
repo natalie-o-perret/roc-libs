@@ -47,7 +47,9 @@ step! = |state, id, peer, auth| {
 			(out, owner) = match input.auth {
 				NoAuth => (input, peer.owner)
 				Verify(actual) => {
-					occupied = state.peers.to_list().keep_if(|(other, _)| other != id).map(|(_, connected)| connected.owner)
+					occupied = state.peers.to_list()
+						.keep_if(|(other, _)| other != id)
+						.map(|(_, connected)| connected.owner)
 					verified = ServerAuth.verify(auth, actual, occupied)
 					(Irc.Server.authorise(input.state, verified.is_ok())?, verified.ok_or(Transient))
 				}
@@ -55,11 +57,16 @@ step! = |state, id, peer, auth| {
 			(sessions, session, send) = if out.state.phase == Ready and peer.session.phase != Ready {
 				attached = Irc.ServerSessions.attach(state.sessions, id, owner, out.state.nick)?
 				accepted = { ..out.state, nick: attached.nick }
-				lines = [Irc.Server.reply(accepted, "001", ["Welcome to the session"])?, Irc.Server.reply(accepted, "376", ["End of /MOTD command"])?].concat(attached.replay)
+				welcome = Irc.Server.reply(accepted, "001", ["Welcome to the session"])?
+				motd = Irc.Server.reply(accepted, "376", ["End of /MOTD command"])?
+				lines = [welcome, motd].concat(attached.replay)
 				(attached.state, accepted, lines)
 			} else (state.sessions, out.state, out.send)
 			_ = Net.write!(peer.connection, send)?
-			peers = if (session.phase == Closed) ServerDelivery.without(state.peers, id) else state.peers.insert(id, { ..peer, session, owner, active: Monotonic.now!(), ping: False })
+			peers = match session.phase {
+				Closed => ServerDelivery.without(state.peers, id)
+				_ => state.peers.insert(id, { ..peer, session, owner, active: Monotonic.now!(), ping: False })
+			}
 			ServerDelivery.forward!({ sessions, peers }, id, out.forward)
 		}
 	}
