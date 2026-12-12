@@ -41,6 +41,13 @@ roc test main.roc
 
 Each `.roc` file stays at 100 lines max, tests included. CI checks it.
 
+For new and modified code, keep routines short and mostly linear, with named steps.
+Use flat pattern matches for protocol decisions and focused helpers for parsing.
+Don't write nested validation ladders, inline `if ... Ok ... else Err` checks,
+or branches packed into long one-liners. Keep validation and error handling explicit.
+Split long method chains across lines, with one operation per line, rather than
+adding helpers just to shorten them.
+
 Benchmarks live in [`bench`](bench), with results.
 
 ## Licence
