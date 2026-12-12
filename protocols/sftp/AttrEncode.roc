@@ -6,7 +6,11 @@ import Pairs
 AttrEncode :: [].{
 	write : AttrTypes.Info -> Try(List(U8), [TooLarge])
 	write = |info| {
-		flags = bit(info.size, 1).bitwise_or(bit(info.owner, 2)).bitwise_or(bit(info.permissions, 4)).bitwise_or(bit(info.times, 8)).bitwise_or(bit(info.extended, 0x80000000))
+		flags = bit(info.size, 1)
+			.bitwise_or(bit(info.owner, 2))
+			.bitwise_or(bit(info.permissions, 4))
+			.bitwise_or(bit(info.times, 8))
+			.bitwise_or(bit(info.extended, 0x80000000))
 		size = match info.size {
 			Absent => []
 			Present(value) => Fields.bytes64(value)
@@ -23,7 +27,11 @@ AttrEncode :: [].{
 			Absent => []
 			Present(value) => Fields.bytes32(value.atime).concat(Fields.bytes32(value.mtime))
 		}
-		out = Fields.bytes32(flags).concat(size).concat(owner).concat(mode).concat(times)
+		out = Fields.bytes32(flags)
+			.concat(size)
+			.concat(owner)
+			.concat(mode)
+			.concat(times)
 		match info.extended {
 			Absent => Ok(out)
 			Present(pairs) => if (pairs.len() > Fields.max_packet_size // 8)
