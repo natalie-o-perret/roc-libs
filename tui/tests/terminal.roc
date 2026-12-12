@@ -22,14 +22,14 @@ main! = |_args| {
 	_ = result?
 	_ = finished?
 	_ = closed?
-	Stdout.line!("TUI PTY passed: colours, gradient, table, keyboard editing, mouse selection, hover, cursor placement, wheel scrolling and terminal restoration.")
+	Stdout.line!("TUI PTY passed: colours, gradient, solid table, keyboard editing, mouse selection, hover, cursor placement, wheel scrolling and terminal restoration.")
 }
 
 exercise! : Cmd.Child => Try({}, _)
 exercise! = |child| {
 	initial = until!(child, "\u(001b)[12;3H\u(001b)[?25h", [])?
 	_ = (if (initial.contains("\u(001b)[0;1;37;44m") and initial.contains("\u(001b)[0;38;5;208;49m") and initial.contains("\u(001b)[0;38;2;80;180;255;49m")) Ok({}) else Err(MissingColours))?
-	_ = (if (initial.contains("+${Str.repeat("-", 6)}+${Str.repeat("-", 51)}+")) Ok({}) else Err(MissingTable))?
+	_ = (if (initial.contains("┌${Str.repeat("─", 6)}┬${Str.repeat("─", 51)}┐") and initial.contains("└${Str.repeat("─", 6)}┴${Str.repeat("─", 51)}┘")) Ok({}) else Err(MissingSolidTable))?
 	_ = (if (initial.contains("\u(001b)[?1003h\u(001b)[?1006h") and initial.contains("\u(001b)[0;38;2;80;180;255;49m \u(001b)[0m")) Ok({}) else Err(MissingMouseOrGradient))?
 	_ = child.write_bytes!(Str.to_utf8("ac"), Duration.seconds(2))?
 	_ = until!(child, "\u(001b)[2K\u(001b)[0;32;49m> ac\u(001b)[0m", [])?
