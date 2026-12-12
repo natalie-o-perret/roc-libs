@@ -12,12 +12,18 @@ XmlAttrs :: [].{
 			Ok('?') if bytes.get(after + 1) == Ok('>') => Ok((out, after + 2, Declaration))
 			_ if after > pos => {
 				(name, next) = XmlLex.name(bytes, after)?
-				_ = (if (!out.any(|(key, _)| key == name)) Ok({}) else Err(InvalidXml(after)))?
+				if out.any(|(key, _)| key == name) {
+					return Err(InvalidXml(after))
+				}
 				equals = XmlLex.space(bytes, next)
-				_ = (if (bytes.get(equals) == Ok('=')) Ok({}) else Err(InvalidXml(equals)))?
+				if bytes.get(equals) != Ok('=') {
+					return Err(InvalidXml(equals))
+				}
 				start = XmlLex.space(bytes, equals + 1)
 				quote = bytes.get(start) ? |_| InvalidXml(start)
-				_ = (if (quote == '"' or quote == '\'') Ok({}) else Err(InvalidXml(start)))?
+				if quote != '"' and quote != '\'' {
+					return Err(InvalidXml(start))
+				}
 				(value, end) = XmlText.read(bytes, start + 1, quote, version, [])?
 				read(bytes, end + 1, out.append((name, value)), version)
 			}
