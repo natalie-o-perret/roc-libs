@@ -128,6 +128,25 @@ JOIN/PART, channel PRIVMSG/NOTICE, NAMES, a fixed TOPIC and unique NICK changes
 are supported. There are no private messages, channel modes, operators or
 server links. The bounds keep a whole NAMES reply within one IRC line.
 
+### Server-owned sessions
+
+`Irc.ServerSessions` keeps authenticated logical identities separate from socket
+IDs. Call `attach(state, connection_id, Account(account_id), requested_nick)`
+only after external authentication. It returns the accepted nickname and replay
+lines, with the original nickname and channel membership on reattachment.
+Only one connection can attach to an account at a time.
+
+`receive` routes validated room commands and returns deliveries addressed to
+connection IDs, never internal member IDs. `detach` preserves account state
+without broadcasting QUIT. `logout` releases the nickname, channel membership
+and that account's history. `Transient` owners retain the old disconnect cleanup.
+
+Recent incoming PRIVMSG/NOTICE history is bounded to 100 messages per account.
+Replay restores JOIN/NAMES/TOPIC from the authoritative room state, followed by
+recent messages. Already seen messages can repeat, and older messages are evicted.
+No credentials, sockets, clock, durable storage or upstream connection live in
+this pure core. Dormant sessions still count towards the room's 12-member bound.
+
 ### basic-cli applications
 
 The executable shells in `apps/` use the same pinned basic-cli platform as the
