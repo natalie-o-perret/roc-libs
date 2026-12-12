@@ -13,7 +13,9 @@ BouncerDown :: [].{
 		match result.state.phase {
 			Closed => Ok({ ..out, state: { ..state, downstream: Detached }, downstream: result.send, close: True })
 			Ready if !previously_ready => {
-				_ = (if (state.upstream.phase == Ready) Ok({}) else Err(NotReady))?
+				if state.upstream.phase != Ready {
+					return Err(NotReady)
+				}
 				session = { ..result.state, nick: state.upstream.nick }
 				replay = Relay.replay(session, state.channels, state.history)?
 				Ok({ ..out, state: { ..state, downstream: Attached(session) }, upstream: replay.upstream, downstream: replay.downstream })

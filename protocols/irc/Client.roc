@@ -10,7 +10,9 @@ Client :: [].{
 
 	start : Config -> Try(Output, Err)
 	start = |config| {
-		_ = (if (Names.nick(config.nick) and config.user != "" and config.real_name != "") Ok({}) else Err(InvalidConfig))?
+		if !Names.nick(config.nick) or config.user == "" or config.real_name == "" {
+			return Err(InvalidConfig)
+		}
 		nick = Wire.line("NICK", [config.nick]) ? |_| InvalidConfig
 		user = Wire.line("USER", [config.user, "0", "*", config.real_name]) ? |_| InvalidConfig
 		Ok({ state: { nick: config.nick, phase: Registering }, send: [nick, user] })
@@ -18,7 +20,9 @@ Client :: [].{
 
 	receive : State, Str -> Try(Output, Err)
 	receive = |state, text| {
-		_ = (if (state.phase == Closed) Err(Closed) else Ok({}))?
+		if state.phase == Closed {
+			return Err(Closed)
+		}
 		msg = Wire.read(text)?
 		match (msg.command, msg.params) {
 			("PING", [token]) if token != "" => Ok({ state, send: [Wire.line("PONG", msg.params)?] })

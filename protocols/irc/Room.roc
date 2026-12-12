@@ -12,15 +12,26 @@ Room :: [].{
 	empty = { members: Dict.empty() }
 	add : State, U64, Str -> Try(State, Err)
 	add = |state, id, nick| {
-		_ = (if (Names.nick(nick) and nick.count_utf8_bytes() <= 24) Ok({}) else Err(InvalidNick))?
-		_ = (if (state.members.len() < 12) Ok({}) else Err(RoomFull))?
-		_ = (if (state.members.contains(id) or state.members.to_list().any(|(_, member)| Names.key(member.nick) == Names.key(nick))) Err(NickInUse) else Ok({}))?
+		if !Names.nick(nick) or nick.count_utf8_bytes() > 24 {
+			return Err(InvalidNick)
+		}
+		if state.members.len() >= 12 {
+			return Err(RoomFull)
+		}
+		if state.members.contains(id) {
+			return Err(NickInUse)
+		}
+		if state.members.to_list().any(|(_, member)| Names.key(member.nick) == Names.key(nick)) {
+			return Err(NickInUse)
+		}
 		Ok({ members: state.members.insert(id, { nick, joined: False }) })
 	}
 	receive : State, U64, Str -> Try(Output, Err)
 	receive = |state, id, text| {
 		msg = Wire.read(text)?
-		_ = (if (msg.prefix == NoPrefix and msg.tags.is_empty()) Ok({}) else Err(InvalidLine))?
+		if msg.prefix != NoPrefix or !msg.tags.is_empty() {
+			return Err(InvalidLine)
+		}
 		params = msg.params.map_with_index(|part, index| if (index == 0 and msg.command != "NICK" and Names.key(part) == "#roc") "#roc" else part)
 		RoomCommands.read(state, id, msg.command, params)
 	}
@@ -37,12 +48,15 @@ Room :: [].{
 
 room = { members: Dict.from_list([(1, { nick: "alice", joined: True }), (2, { nick: "bob", joined: True }), (3, { nick: "eve", joined: False })]) }
 
+full = { members: Dict.from_list(List.repeat(0, 12).map_with_index(|_, id| (id, { nick: "n${id.to_str()}", joined: False }))) }
+
 expect Room.add(Room.empty, 1, "alice").map_ok(|state| state.members.len()) == Ok(1)
 expect Room.add(room, 4, "ALICE") == Err(NickInUse)
 expect Room.add(room, 1, "other") == Err(NickInUse)
 expect Room.add(Room.empty, 1, "bad nick") == Err(InvalidNick)
 expect Room.add(Room.empty, 1, Str.repeat("a", 25)) == Err(InvalidNick)
-expect Room.add({ members: Dict.from_list(List.repeat(0, 12).map_with_index(|_, id| (id, { nick: "n${id.to_str()}", joined: False }))) }, 99, "extra") == Err(RoomFull)
+expect Room.add(full, 99, "extra") == Err(RoomFull)
+expect Room.add(full, 99, "bad nick") == Err(InvalidNick)
 expect Room.receive(room, 1, "PRIVMSG #roc :hello").map_ok(|out| out.deliveries) == Ok([{ id: 2, line: ":alice!roc@localhost PRIVMSG #roc hello" }])
 expect Room.receive(room, 1, "PRIVMSG #ROC :hello") == Room.receive(room, 1, "PRIVMSG #roc :hello")
 expect Room.receive(room, 3, "NOTICE #roc :hello").map_ok(|out| out.deliveries) == Ok([])

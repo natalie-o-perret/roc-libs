@@ -31,7 +31,9 @@ loop! = |listener, auth| {
 		$state = ticked
 		match listener.accept!({ accept_timeout: After(Duration.millis(5)), io_timeout: Duration.seconds(2) }) {
 			Ok(connection) if ticked.peers.len() < 12 => {
-				_ = (if ($next_id < U64.highest) Ok({}) else Err(ConnectionLimit))?
+				if $next_id == U64.highest {
+					return Err(ConnectionLimit)
+				}
 				now = Monotonic.now!()
 				peer = { connection: connection.with_line_limit(4608), session: Irc.Server.start("irc.local")?, owner: Transient, accepted: now, active: now, ping: False }
 				$state = { ..ticked, peers: ticked.peers.insert($next_id, peer) }

@@ -13,18 +13,10 @@ ServerAuth :: [].{
 	parse : Str -> Try(Dict(Str, Str), [InvalidAccounts])
 	parse = |text| {
 		lines = text.drop_suffix("\n").split_on("\n")
-		_ = (if (lines.len() <= 12) Ok({}) else Err(InvalidAccounts))?
-		lines.fold(
-			Ok(Dict.empty()),
-			|result, line| {
-				fields = result?
-				{ before: name, after: token } = line.split_first("=") ? |_| InvalidAccounts
-				valid_name = name != "" and name.count_utf8_bytes() <= 32 and Str.to_utf8(name).all(|byte| (byte >= 'a' and byte <= 'z') or (byte >= '0' and byte <= '9') or byte == '_' or byte == '-')
-				valid_token = Settings.matches(token, token) and !Str.to_utf8(token).any(|byte| [0, 10, 13].contains(byte)) and name.count_utf8_bytes() + 1 + token.count_utf8_bytes() <= 128
-				_ = (if (valid_name and valid_token and !fields.contains(name) and !fields.to_list().any(|(_, value)| Settings.matches(value, token))) Ok({}) else Err(InvalidAccounts))?
-				Ok(fields.insert(name, token))
-			},
-		)
+		if lines.len() > 12 {
+			return Err(InvalidAccounts)
+		}
+		lines.fold_try(Dict.empty(), add_account)
 	}
 	verify : Config, Str, List(Identity) -> Try(Identity, [Denied])
 	verify = |config, credential, occupied| match config {
@@ -32,10 +24,37 @@ ServerAuth :: [].{
 		Accounts(fields) => {
 			{ before: name, after: token } = credential.split_first(":") ? |_| Denied
 			expected = fields.get(name) ? |_| Denied
-			if (Settings.matches(token, expected) and !occupied.contains(Account(name))) Ok(Account(name)) else Err(Denied)
+			if !Settings.matches(token, expected) or occupied.contains(Account(name)) {
+				return Err(Denied)
+			}
+			Ok(Account(name))
 		}
 	}
 }
+
+add_account : Dict(Str, Str), Str -> Try(Dict(Str, Str), [InvalidAccounts])
+add_account = |fields, line| {
+	{ before: name, after: token } = line.split_first("=") ? |_| InvalidAccounts
+	name_ok = account_name(name)
+	token_ok = account_token(name, token)
+	if !name_ok or !token_ok {
+		return Err(InvalidAccounts)
+	}
+	if fields.contains(name) or fields.to_list().any(|(_, value)| Settings.matches(value, token)) {
+		return Err(InvalidAccounts)
+	}
+	Ok(fields.insert(name, token))
+}
+
+account_name : Str -> Bool
+account_name = |name| name != ""
+	and name.count_utf8_bytes() <= 32
+	and Str.to_utf8(name).all(|byte| (byte >= 'a' and byte <= 'z') or (byte >= '0' and byte <= '9') or byte == '_' or byte == '-')
+
+account_token : Str, Str -> Bool
+account_token = |name, token| Settings.matches(token, token)
+	and !Str.to_utf8(token).any(|byte| [0, 10, 13].contains(byte))
+	and name.count_utf8_bytes() + 1 + token.count_utf8_bytes() <= 128
 
 accounts = Dict.from_list([("alice", "alice-test-token"), ("bob", "bob-private-token")])
 

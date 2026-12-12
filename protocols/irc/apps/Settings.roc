@@ -13,7 +13,13 @@ Settings :: [].{
 	password! : {} => Try(Str, _)
 	password! = |_| {
 		value = Env.var!("IRC_PASSWORD")?.to_str_try() ? |_| InvalidPassword
-		if (value.count_utf8_bytes() >= 16 and value.count_utf8_bytes() <= 128 and !Str.to_utf8(value).any(|byte| [0, 10, 13].contains(byte))) Ok(value) else Err(InvalidPassword)
+		if value.count_utf8_bytes() < 16 or value.count_utf8_bytes() > 128 {
+			return Err(InvalidPassword)
+		}
+		if Str.to_utf8(value).any(|byte| [0, 10, 13].contains(byte)) {
+			return Err(InvalidPassword)
+		}
+		Ok(value)
 	}
 
 	## Compare all 128 slots. This is a local development token, not a password hash.

@@ -23,8 +23,12 @@ ServerPeers :: [].{
 
 step! : ServerPeers.State, U64, ServerPeers.Peer, ServerAuth.Config => Try(ServerPeers.State, _)
 step! = |state, id, peer, auth| {
-	_ = (if (peer.session.phase != Ready and peer.accepted.elapsed!().to_millis() >= 10000) Err(RegistrationTimeout) else Ok({}))?
-	_ = (if (peer.active.elapsed!().to_millis() >= 60000) Err(IdleTimeout) else Ok({}))?
+	if peer.session.phase != Ready and peer.accepted.elapsed!().to_millis() >= 10000 {
+		return Err(RegistrationTimeout)
+	}
+	if peer.active.elapsed!().to_millis() >= 60000 {
+		return Err(IdleTimeout)
+	}
 	match Net.read!(peer.connection)? {
 		Ended => Ok({ ..state, peers: ServerDelivery.without(state.peers, id) })
 		Idle => {

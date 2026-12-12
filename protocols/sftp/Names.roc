@@ -8,12 +8,17 @@ Names :: [].{
 	read : List(U8) -> Try((List(ResponseTypes.Entry), List(U8)), [Incomplete, UnsupportedFlags(U32)])
 	read = |bytes| {
 		(count, rest) = Fields.u32(bytes)?
-		if (count.to_u64() > rest.len() // 12) Err(Incomplete) else collect(rest, count, [])
+		if count.to_u64() > rest.len() // 12 {
+			return Err(Incomplete)
+		}
+		collect(rest, count, [])
 	}
 
 	write : List(ResponseTypes.Entry) -> Try(List(U8), [TooLarge])
 	write = |entries| {
-		_ = (if (entries.len() <= Fields.max_packet_size // 12) Ok({}) else Err(TooLarge))?
+		if entries.len() > Fields.max_packet_size // 12 {
+			return Err(TooLarge)
+		}
 		entries.fold_try(
 			Fields.bytes32(entries.len().to_u32_wrap()),
 			|out, entry| {

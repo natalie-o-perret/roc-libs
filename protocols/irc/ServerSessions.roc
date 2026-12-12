@@ -34,6 +34,7 @@ chat = ":bob!roc@localhost PRIVMSG #roc hello"
 expect ServerSessions.attach(ServerSessions.empty, 10, Account("a"), "alice").map_ok(|out| (out.state.accounts.get("a"), out.state.connections.get(10), out.nick)) == Ok((Ok(0), Ok(0), "alice"))
 expect ServerSessions.attach(pair, 30, Account("a"), "different") == Err(AlreadyAttached)
 expect ServerSessions.attach(pair, 10, Account("other"), "different") == Err(AlreadyAttached)
+expect ServerSessions.attach(pair, 10, Account(""), "different") == Err(AlreadyAttached)
 expect ServerSessions.attach(ServerSessions.empty, 1, Account(""), "alice") == Err(InvalidAccount)
 expect ServerSessions.detach(pair, 10) == Ok({ state: offline, deliveries: [] })
 expect ServerSessions.detach(offline, 10) == Ok({ state: offline, deliveries: [] })

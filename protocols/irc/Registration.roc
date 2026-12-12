@@ -23,7 +23,9 @@ Registration :: [].{
 
 	authorise : State, Bool -> Try(Output, Err)
 	authorise = |state, accepted| {
-		_ = (if (state.auth == Pending and state.phase == Registering) Ok({}) else Err(InvalidPhase))?
+		if state.auth != Pending or state.phase != Registering {
+			return Err(InvalidPhase)
+		}
 		if (accepted) finish({ ..state, auth: Verified }) else Ok({ ..output({ ..state, phase: Closed, auth: Unverified }), send: ["ERROR :Access denied"] })
 	}
 

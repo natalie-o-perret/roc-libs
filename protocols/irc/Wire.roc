@@ -7,13 +7,20 @@ Wire :: [].{
 	read : Str -> Try(Line.Message, Err)
 	read = |raw| {
 		text = if (raw.ends_with("\r\n")) raw.drop_suffix("\r\n") else raw.drop_suffix("\n")
-		_ = (if (safe(text)) Ok({}) else Err(InvalidLine))?
-		_ = (if (Limits.input_too_long(raw)) Err(LineTooLong) else Ok({}))?
+		if !safe(text) {
+			return Err(InvalidLine)
+		}
+		if Limits.input_too_long(raw) {
+			return Err(LineTooLong)
+		}
 		msg = Line.parse(text) ? |_| InvalidLine
 		bytes = Str.to_utf8(msg.command)
 		letters = bytes.all(|byte| byte >= 'A' and byte <= 'Z')
 		numeric = bytes.len() == 3 and bytes.all(|byte| byte >= '0' and byte <= '9')
-		if (msg.command != "" and (letters or numeric) and msg.params.len() <= 15) Ok(msg) else Err(InvalidLine)
+		if msg.command == "" or !(letters or numeric) or msg.params.len() > 15 {
+			return Err(InvalidLine)
+		}
+		Ok(msg)
 	}
 
 	line : Str, List(Str) -> Try(Str, Err)
@@ -21,7 +28,10 @@ Wire :: [].{
 		msg = { tags: Dict.empty(), prefix: NoPrefix, command, params }
 		text = Line.format(msg)
 		parsed = read(text)?
-		if (parsed == msg) Ok(text) else Err(InvalidLine)
+		if parsed != msg {
+			return Err(InvalidLine)
+		}
+		Ok(text)
 	}
 
 	safe : Str -> Bool
@@ -41,3 +51,4 @@ expect Wire.line("PRIVMSG", ["#c\r\nQUIT", "x"]) == Err(InvalidLine)
 expect Wire.line("PRIVMSG", ["#c other", "x"]) == Err(InvalidLine)
 expect Wire.line("PRIVMSG", ["", "x"]) == Err(InvalidLine)
 expect Wire.line("privmsg", ["#c", "x"]) == Err(InvalidLine)
+expect Wire.read("${Str.repeat("x", 600)}\r") == Err(InvalidLine)

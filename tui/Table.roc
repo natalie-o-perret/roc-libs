@@ -15,18 +15,40 @@ Table :: [].{
 
 draw : List(Table.Column), List(List(Style.Span)), Bool -> Try(List(List(Style.Span)), [InvalidColumns, InvalidRow, TableTooTall])
 draw = |columns, rows, solid| {
-	_ = (if (!columns.is_empty() and columns.len() <= 128 and columns.all(|column| column.width > 0 and column.width <= 512)) Ok({}) else Err(InvalidColumns))?
+	if columns.is_empty() or columns.len() > 128 {
+		return Err(InvalidColumns)
+	}
+	if columns.any(|column| column.width == 0 or column.width > 512) {
+		return Err(InvalidColumns)
+	}
 	width = columns.fold(1, |total, column| total + column.width + 3)
-	_ = (if (width <= 512) Ok({}) else Err(InvalidColumns))?
-	_ = (if (rows.len() <= 252) Ok({}) else Err(TableTooTall))?
-	_ = (if (rows.all(|row| row.len() == columns.len())) Ok({}) else Err(InvalidRow))?
-	border = |left, joint, right| [Style.span("${left}${Str.join_with(columns.map(|column| Str.repeat(if (solid) "─" else "-", column.width + 2)), joint)}${right}", {})]
+	if width > 512 {
+		return Err(InvalidColumns)
+	}
+	if rows.len() > 252 {
+		return Err(TableTooTall)
+	}
+	if rows.any(|row| row.len() != columns.len()) {
+		return Err(InvalidRow)
+	}
+	horizontal = if (solid) "─" else "-"
+	sections = columns.map(|column| Str.repeat(horizontal, column.width + 2))
+	border = |left, joint, right| {
+		middle = Str.join_with(sections, joint)
+		[Style.span("${left}${middle}${right}", {})]
+	}
 	top = if (solid) border("┌", "┬", "┐") else border("+", "+", "+")
 	middle = if (solid) border("├", "┼", "┤") else border("+", "+", "+")
 	bottom = if (solid) border("└", "┴", "┘") else border("+", "+", "+")
 	edge = if (solid) "│" else "|"
 	header = line(columns, columns.map(|column| Style.span(column.title, { bold: True })), edge)
-	if (rows.is_empty()) Ok([top, header, bottom]) else Ok([top, header, middle].concat(rows.map(|row| line(columns, row, edge))).append(bottom))
+	if rows.is_empty() {
+		return Ok([top, header, bottom])
+	}
+	lines = [top, header, middle]
+		.concat(rows.map(|row| line(columns, row, edge)))
+		.append(bottom)
+	Ok(lines)
 }
 
 line : List(Table.Column), List(Style.Span), Str -> List(Style.Span)
@@ -44,6 +66,7 @@ columns : List(Table.Column)
 columns = [{ title: "Name", width: 4 }, { title: "N", width: 2, align: Right }]
 expect Table.view(columns, [[Style.span("alice", {}), Style.span("7", {})]]).map_ok(|rows| rows.map(|row| Str.join_with(row.map(|cell| cell.text), ""))) == Ok(["+------+----+", "| Name |  N |", "+------+----+", "| alic |  7 |", "+------+----+"])
 expect Table.view([], []) == Err(InvalidColumns)
+expect Table.view([], List.repeat([], 253)) == Err(InvalidColumns)
 expect Table.view([{ title: "", width: 0 }], []) == Err(InvalidColumns)
 expect Table.view([{ title: "", width: U64.highest }], []) == Err(InvalidColumns)
 expect Table.view([{ title: "", width: 509 }], []) == Err(InvalidColumns)
