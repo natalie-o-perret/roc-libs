@@ -7,7 +7,10 @@ YamlFlow :: [].{
 	line = |text, depth, number, version| {
 		bytes = Str.to_utf8(text)
 		(value, next) = read(bytes, 0, depth, False, number, version)?
-		if (YamlLex.space(bytes, next) == bytes.len()) Ok(value) else Err(InvalidYaml(number))
+		if YamlLex.space(bytes, next) != bytes.len() {
+			return Err(InvalidYaml(number))
+		}
+		Ok(value)
 	}
 	read : List(U8), U64, U64, Bool, U64, YamlLex.Version -> Try((DataValue, U64), YamlLex.Err)
 	read = |bytes, start, depth, flow, number, version| {
@@ -50,12 +53,15 @@ object = |bytes, pos, depth, number, out, version| match bytes.get(pos) {
 			Ok('"') | Ok('\'') => YamlLex.quoted(bytes, pos, number)
 			_ => {
 				next = plain_end(bytes, pos, True)
-				name = YamlScalar.key(YamlLex.trim(Str.from_utf8_lossy(bytes.sublist({ start: pos, len: next - pos }))), number, version)?
+				text = Str.from_utf8_lossy(bytes.sublist({ start: pos, len: next - pos }))
+				name = YamlScalar.key(YamlLex.trim(text), number, version)?
 				Ok((name, next))
 			}
 		}?
 		colon = YamlLex.space(bytes, after_key)
-		_ = (if (bytes.get(colon) == Ok(':') and !out.contains(key)) Ok({}) else Err(InvalidYaml(number)))?
+		if bytes.get(colon) != Ok(':') or out.contains(key) {
+			return Err(InvalidYaml(number))
+		}
 		(value, next) = YamlFlow.read(bytes, colon + 1, depth, True, number, version)?
 		after = YamlLex.space(bytes, next)
 		match bytes.get(after) {

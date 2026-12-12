@@ -3,6 +3,7 @@ import DataValue
 import YamlLex
 import YamlNumber
 import YamlSexagesimal
+import YamlLegacyLex
 
 YamlLegacy :: [].{
 	read : Str, U64 -> Try(DataValue, YamlLex.Err)
@@ -11,79 +12,41 @@ YamlLegacy :: [].{
 		signed = bytes.get(0) == Ok('-') or bytes.get(0) == Ok('+')
 		raw = Str.from_utf8_lossy(if (signed) bytes.drop_first(1) else bytes)
 		sign = if (bytes.get(0) == Ok('-')) "-" else ""
-		_ = (if (timestamp(raw)) Err(UnsupportedYaml(line)) else Ok({}))?
-		_ = if raw.contains(":") {
+		if YamlLegacyLex.timestamp(raw) {
+			return Err(UnsupportedYaml(line))
+		}
+		if raw.contains(":") {
 			return YamlSexagesimal.read(token, line)
-		} else {}
+		}
 		chars = Str.to_utf8(raw)
-		(base, body) = if (raw.starts_with("0x")) (16.U8, chars.drop_first(2)) else if (raw.starts_with("0b")) (2, chars.drop_first(2)) else if (raw.starts_with("0") and chars.len() > 1) (8, chars.drop_first(1)) else (10, chars)
-		if base != 10 and !body.is_empty() and body.all(|byte| digit(byte, base) or byte == '_') {
+		(base, body) = YamlLegacyLex.radix(chars)
+		if base != 10 and !body.is_empty() and body.all(|byte| YamlLegacyLex.digit(byte, base) or byte == '_') {
 			digits = Str.from_utf8_lossy(body.keep_if(|byte| byte != '_'))
-			_ = (if (digits == "" and base != 8) Err(UnsupportedYaml(line)) else Ok({}))?
-			prefix = if (base == 16) "0x" else if (base == 2) "0b" else "0o"
-			value = I64.from_str("${sign}${prefix}${if (digits == "") "0" else digits}") ? |_| UnsupportedYaml(line)
-			Ok(Number(value.to_str()))
-		} else {
-			integer = raw == "0" or match chars {
-				[first, .. as rest] => first >= '1' and first <= '9' and rest.all(|byte| digit(byte, 10) or byte == '_')
-				_ => False
+			if digits == "" and base != 8 {
+				return Err(UnsupportedYaml(line))
 			}
-			if integer or floating(raw) {
-				clean = Str.from_utf8_lossy(bytes.keep_if(|byte| byte != '_'))
-				match YamlNumber.read(clean, line)? {
-					Number(number) => Ok(Number(number))
-					_ => Err(UnsupportedYaml(line))
-				}
-			} else Ok(String(token))
-		}
-	}
-}
-
-digit : U8, U8 -> Bool
-digit = |byte, base| (byte >= '0' and byte <= '9' and byte - '0' < base) or (base == 16 and ((byte >= 'a' and byte <= 'f') or (byte >= 'A' and byte <= 'F')))
-
-floating : Str -> Bool
-floating = |raw| {
-	lower = Str.from_utf8_lossy(Str.to_utf8(raw).map(|byte| if (byte == 'E') 'e' else byte))
-	coefficient = match lower.split_on("e") {
-		[only] => only
-		[before, exponent] => {
-			exp_bytes = Str.to_utf8(exponent)
-			_ = if !(exp_bytes.get(0) == Ok('+') or exp_bytes.get(0) == Ok('-')) or exp_bytes.len() < 2 or !exp_bytes.drop_first(1).all(|byte| digit(byte, 10)) {
-				return False
-			} else {}
-			before
-		}
-		_ => {
-			return False
-		}
-	}
-	match coefficient.split_on(".") {
-		[whole, fraction] => {
-			whole_ok = whole == "" or match Str.to_utf8(whole) {
-				[first, .. as rest] => digit(first, 10) and rest.all(|byte| digit(byte, 10) or byte == '_')
-				_ => False
+			prefix = match base {
+				16 => "0x"
+				2 => "0b"
+				_ => "0o"
 			}
-			whole_ok and Str.to_utf8(fraction).all(|byte| digit(byte, 10) or byte == '_')
+			magnitude = if (digits == "") "0" else digits
+			value = I64.from_str("${sign}${prefix}${magnitude}") ? |_| UnsupportedYaml(line)
+			return Ok(Number(value.to_str()))
 		}
-		_ => False
-	}
-}
-
-timestamp : Str -> Bool
-timestamp = |raw| {
-	bytes = Str.to_utf8(raw)
-	bytes.len() >= 10 and bytes.get(4) == Ok('-') and bytes.get(7) == Ok('-') and [0, 1, 2, 3, 5, 6, 8, 9].all(
-		|index| match bytes.get(index) {
-			Ok(byte) => digit(byte, 10)
-			_ => False
-		},
-	) and (
-		bytes.len() == 10 or match bytes.get(10) {
-			Ok('T') | Ok('t') | Ok(' ') | Ok('\t') => True
+		integer = raw == "0" or match chars {
+			[first, .. as rest] => first >= '1' and first <= '9' and rest.all(|byte| YamlLegacyLex.digit(byte, 10) or byte == '_')
 			_ => False
 		}
-	)
+		if !integer and !YamlLegacyLex.floating(raw) {
+			return Ok(String(token))
+		}
+		clean = Str.from_utf8_lossy(bytes.keep_if(|byte| byte != '_'))
+		match YamlNumber.read(clean, line)? {
+			Number(number) => Ok(Number(number))
+			_ => Err(UnsupportedYaml(line))
+		}
+	}
 }
 
 expect ["685230", "+685_230", "02472256", "0x_0A_74_AE", "0b1010_0111_0100_1010_1110", "190:20:30"].all(|token| YamlLegacy.read(token, 1) == Ok(Number("685230")))
@@ -95,3 +58,6 @@ expect YamlLegacy.read("-012", 1) == Ok(Number("-10"))
 expect YamlLegacy.read("+1:02:03.40", 1) == Ok(Number("3723.40"))
 expect YamlLegacy.read("0:20.5", 1) == Ok(Number("20.5"))
 expect YamlLegacy.read("18446744073709551615:59", 1) == Err(UnsupportedYaml(1))
+expect YamlLegacy.read("0x_", 7) == Err(UnsupportedYaml(7))
+expect YamlLegacy.read("0_", 7) == Ok(Number("0"))
+expect YamlLegacy.read("1.0e2", 7) == Ok(String("1.0e2"))

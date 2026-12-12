@@ -13,13 +13,21 @@ YamlScalar :: [].{
 		}
 		reserved = ['!', '&', '*', '|', '>', '@', '%', '`', '[', ']', '{', '}', ',', '#', '"', '\''].contains(first)
 		ambiguous = (first == '-' or first == '?' or first == ':') and (bytes.len() == 1 or YamlLex.space(bytes, 1) > 1)
-		_ = (if (reserved or ambiguous or bytes.any(|byte| ['"', '\'', '[', ']', '{', '}'].contains(byte)) or text.contains(": ") or text.contains(":\t") or text.ends_with(":")) Err(UnsupportedYaml(line)) else Ok({}))?
-		_ = if version == V1_1 and ["y", "Y", "yes", "Yes", "YES", "on", "On", "ON"].contains(text) {
+		if reserved or ambiguous {
+			return Err(UnsupportedYaml(line))
+		}
+		if bytes.any(|byte| ['"', '\'', '[', ']', '{', '}'].contains(byte)) {
+			return Err(UnsupportedYaml(line))
+		}
+		if text.contains(": ") or text.contains(":\t") or text.ends_with(":") {
+			return Err(UnsupportedYaml(line))
+		}
+		if version == V1_1 and ["y", "Y", "yes", "Yes", "YES", "on", "On", "ON"].contains(text) {
 			return Ok(Boolean(True))
-		} else {}
-		_ = if version == V1_1 and ["n", "N", "no", "No", "NO", "off", "Off", "OFF"].contains(text) {
+		}
+		if version == V1_1 and ["n", "N", "no", "No", "NO", "off", "Off", "OFF"].contains(text) {
 			return Ok(Boolean(False))
-		} else {}
+		}
 		match text {
 			"" | "~" | "null" | "Null" | "NULL" => Ok(Null)
 			"true" | "True" | "TRUE" => Ok(Boolean(True))
@@ -34,7 +42,9 @@ YamlScalar :: [].{
 		value = match Str.to_utf8(text).get(0) {
 			Ok('"') | Ok('\'') => {
 				(decoded, next) = YamlLex.quoted(Str.to_utf8(text), 0, line)?
-				_ = (if (next == Str.count_utf8_bytes(text)) Ok({}) else Err(InvalidYaml(line)))?
+				if next != Str.count_utf8_bytes(text) {
+					return Err(InvalidYaml(line))
+				}
 				Ok(String(decoded))
 			}
 			_ => plain(text, line, version)
