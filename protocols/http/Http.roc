@@ -2,9 +2,11 @@
 import Form
 import Links
 import Retry
+import Parameters
 
 Http :: [].{
 	Form : Form
 	Links : Links
 	Retry : Retry
+	Parameters : Parameters
 }
