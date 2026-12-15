@@ -1,1 +1,1 @@
-package [Base64, Data, DataPath, DataQuery, JsonC, JsonCodec, JsonPrettifier, JsonValidator, Pretty, TomlCodec, XmlCodec, YamlCodec] {}
+package [Base64, Data, DataPath, DataQuery, JsonC, JsonCodec, JsonHighlight, JsonPrettifier, JsonValidator, Pretty, SyntaxHighlight, TerminalColor, TomlCodec, TomlHighlight, XmlCodec, XmlHighlight, YamlCodec, YamlHighlight] {}

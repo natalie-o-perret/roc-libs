@@ -269,6 +269,97 @@ Table cells also escape Markdown syntax and raw HTML. Tables don't guess Unicode
 terminal column widths. Output ends with a newline, and invalid number tokens or
 more than 128 nested containers return an error. Empty tables print `(empty)`.
 
+## JsonHighlight
+
+Colour valid JSON for a terminal without reformatting or decoding its values.
+
+```roc
+import data.JsonHighlight
+
+JsonHighlight.render("{\"port\":8080,\"enabled\":true}", True)? # ANSI colours
+JsonHighlight.render("{\"port\":8080}", False)? # plain JSON
+```
+
+Both modes validate the complete input as RFC 8259 first. Errors are
+`InvalidJson(offset)`, `InvalidUtf8(offset)` or `TooDeep`, as with
+`JsonValidator.check_version`. Syntax-valid escaped unpaired surrogates stay
+literal, without requiring a decoded Unicode value tree.
+
+Whitespace, Unicode, duplicate keys, key order and number spelling are kept.
+Raw DEL and C1 terminal controls are written as JSON Unicode escapes instead
+of executed. Existing string escapes stay literal. Disabling colour therefore
+preserves the document's meaning, but isn't always byte-for-byte identical.
+ANSI-coloured output is for display, not for feeding into a JSON parser.
+
+`JsonHighlight.tokens(text)` returns source tokens with `kind` and `text`
+fields. `SyntaxHighlight.render(tokens, colour)` provides the shared renderer
+and a fixed basic ANSI palette for keys, strings, numbers and literals.
+The same renderer is used by the TOML, XML and YAML highlighters below.
+It escapes terminal controls while preserving tabs and line endings, and does
+not clip lines or assume Unicode character widths.
+
+Validation, indentation and highlighting are separate: use `JsonPrettifier`
+explicitly if you also want to change the layout.
+
+## TomlHighlight, XmlHighlight and YamlHighlight
+
+These modules have the same `tokens(source)` and `render(source, colour)` API.
+They also expose `tokens_version(source, version)` and
+`render_version(source, version, colour)`. Defaults match the codecs:
+TOML 1.0, XML 1.0 and YAML 1.2.
+
+```roc
+import data.TomlHighlight
+import data.XmlHighlight
+import data.YamlHighlight
+
+TomlHighlight.render("[server]\nport = 8080 # local\n", True)?
+XmlHighlight.render("<greeting lang='en'>Hello <b/> world</greeting>", True)?
+YamlHighlight.render_version("enabled: yes\n", V1_1, True)?
+```
+
+Validation uses the existing codecs and their documented grammar subsets.
+Errors, unsupported syntax, resource limits and version mismatches propagate
+unchanged. This does not add full TOML/YAML support or XML DTD validation.
+
+Tokens preserve the original source, including comments, quote styles,
+indentation, XML mixed content, CDATA, declarations and entity references.
+YAML scalar colours follow the selected version, so `yes` is a boolean in 1.1
+and a string in 1.2. XML tags and attributes have distinct token categories.
+
+All renderers escape raw DEL/C1 controls for terminal safety, even with colour
+disabled. Those visible `\u00xx` escapes are display text, not a format-aware
+re-encoding. In particular, they can change XML text or TOML/YAML literal
+strings. Keep the original source or use a codec when machine-readable output
+must preserve meaning. `tokens` retains the exact source without sanitisation
+and must not be printed directly when the input is untrusted.
+
+## TerminalColor
+
+Apply the colour-mode policy before calling any highlighter:
+
+```roc
+import data.TerminalColor
+
+colour = TerminalColor.enabled(Auto, {
+    is_terminal: stdout_is_terminal,
+    no_color: no_color_value,
+    term: term_value,
+})
+```
+
+`Always` forces colour and `Never` disables it. `Auto` requires a terminal
+output stream, an empty/unset `NO_COLOR`, and `TERM` other than `dumb`.
+Pass the environment variable values as strings, using `""` when unset.
+Explicit modes override the environment. Detection must concern the stream
+being written, not stdin or the presence of a controlling terminal.
+
+This module is pure policy, not native terminal detection. The pinned
+`basic-cli` 0.28.1 platform exposes no `is_terminal` operation. Its raw-mode
+operation changes terminal state and is not a suitable detection probe.
+Callers need a platform-provided terminal-status flag. Do not infer it from
+`TERM`, since redirected output can have the same environment as a terminal.
+
 ## JsonPrettifier
 
 Re-indents JSON with tabs or any number of spaces per level, without parsing or validating it, so any JSON works whatever its shape.
