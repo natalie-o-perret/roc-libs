@@ -28,3 +28,9 @@ structures rather than flattening them silently. CSV accepts records or record
 arrays, sorts the union of keys, and uses LF terminators. Gron uses bracket-quoted
 keys for non-ASCII identifiers as well as punctuation. Rendered data is not a
 terminal-safety boundary, so applications must still sanitise untrusted output.
+
+`JsonC.decode` adds line/block comments and trailing commas to the strict JSON
+codec without rounding numbers. `strip` replaces comments and trailing commas
+with whitespace, retaining byte offsets and newlines for parser errors. It does
+not validate the resulting JSON, use `decode` when validation is needed. It rejects
+unterminated strings/comments. Comment markers inside strings remain literal.
