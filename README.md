@@ -9,9 +9,10 @@ Each directory with a `main.roc` package header is its own Roc package.
 | Directory | Modules | Scope |
 | --- | --- | --- |
 | [`api-docs`](api-docs) | `ApiDocs` | API documentation pages: Scalar and Swagger UI |
-| [`data`](data) | `Data`, `Pretty`, `JsonCodec`, `TomlCodec`, `XmlCodec`, `YamlCodec`, `JsonPrettifier`, `JsonValidator`, `Base64` | Data traversal, transformation, tree/table rendering, JSON/TOML/XML/YAML codecs, Base64 |
+| [`data`](data) | `Data`, `DataPath`, `DataQuery`, `Pretty`, `JsonCodec`, `TomlCodec`, `XmlCodec`, `YamlCodec`, `JsonPrettifier`, `JsonValidator`, `Base64` | Traversal, RFC 6901 lookup/replacement, compiled selectors, tree/table/CSV/gron/record rendering, data codecs, Base64 |
 | [`tui`](tui) | `Tui` | Pure keys/mouse input, line editing, styled screens, gradients and tables |
 | [`protocols/ftp`](protocols/ftp) | `Ftp` | FTP replies, commands and data connection addresses |
+| [`protocols/http`](protocols/http) | `Http` | Pure form encoding, Link fields and retry policy |
 | [`protocols/irc`](protocols/irc) | `Irc` | IRC messages, client/server sessions and a single-network bouncer core |
 | [`protocols/sftp`](protocols/sftp) | `Sftp` | SFTP v3 framing, attributes and typed file/directory requests and replies |
 | [`protocols/torrent`](protocols/torrent) | `Torrent` | BitTorrent bencode, metainfo, trackers and peer wire |
