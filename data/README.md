@@ -59,6 +59,22 @@ helper retains its `InvalidJson(offset)` depth error for compatibility.
 Escaped unpaired surrogates fit JSON's ABNF and
 can pass syntax validation even though the decoded Unicode tree rejects them.
 
+## SchemaExample
+
+`SchemaExample.request(root, schema)` builds a request example as a `Data.Value`.
+Local JSON pointer references resolve against `root`, which can be a whole OpenAPI
+document. Examples prefer `example`, the 1st `examples` entry, `const`, `default`
+and the 1st `enum` entry, then fall back to object/array/scalar shapes.
+Scalar annotations are normalised to their declared types without float rounding.
+Read-only properties are omitted. Sensitive property names and password formats
+are replaced with `<redacted>`, including in nested annotated objects.
+
+This is not schema validation. Generated values can still need editing to meet
+constraints. Compositions, external references and recursive schemas fail explicitly.
+The helper bounds depth to 32 levels and generation work to at most 4096 nodes.
+`TooDeep`, `TooLarge`, `MissingReference`, `UnsupportedSchema` and `InvalidSchema`
+are distinct errors. The helper has no I/O and never modifies a schema or request.
+
 ## TomlCodec
 
 Pure configuration-oriented TOML decoding, encoding and formatting, using the
