@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [api-docs, data, tui, protocols/ftp, protocols/http, protocols/irc, protocols/sftp, protocols/torrent]
+        package: [api-docs, data, tui, protocols/ftp, protocols/http, protocols/irc, protocols/mail, protocols/sftp, protocols/torrent]
     uses: natalie-o-perret/.github/.github/workflows/reusable-build-test-roc.yml@main
     with:
       working-directory: ${{ matrix.package }}
