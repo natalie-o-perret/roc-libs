@@ -14,6 +14,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 | [`protocols/ftp`](protocols/ftp) | `Ftp` | FTP replies, commands and data connection addresses |
 | [`protocols/http`](protocols/http) | `Http` | Pure form encoding, Link fields and retry policy |
 | [`protocols/irc`](protocols/irc) | `Irc` | IRC messages, client/server sessions and a single-network bouncer core |
+| [`protocols/mail`](protocols/mail) | `Mail` | SMTP/POP3 commands and replies, bounded dot framing, message headers and UTF-8 MIME text |
 | [`protocols/sftp`](protocols/sftp) | `Sftp` | SFTP v3 framing, attributes and typed file/directory requests and replies |
 | [`protocols/torrent`](protocols/torrent) | `Torrent` | BitTorrent bencode, metainfo, trackers and peer wire |
 
