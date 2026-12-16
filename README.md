@@ -9,7 +9,7 @@ Each directory with a `main.roc` package header is its own Roc package.
 | Directory | Modules | Scope |
 | --- | --- | --- |
 | [`api-docs`](api-docs) | `ApiDocs` | API documentation pages: Scalar and Swagger UI |
-| [`data`](data) | `Data`, `DataPath`, `DataQuery`, `Pretty`, `JsonC`, `JsonCodec`, `TomlCodec`, `XmlCodec`, `YamlCodec`, `JsonHighlight`, `TomlHighlight`, `XmlHighlight`, `YamlHighlight`, `SyntaxHighlight`, `TerminalColor`, `JsonPrettifier`, `JsonValidator`, `Base64` | Traversal, RFC 6901 lookup/replacement, compiled selectors, tree/table/CSV/gron/record rendering, data codecs and syntax highlighting, colour policy, Base64 |
+| [`data`](data) | `Data`, `DataPath`, `DataQuery`, `Pretty`, `SchemaExample`, `JsonC`, `JsonCodec`, `TomlCodec`, `XmlCodec`, `YamlCodec`, `JsonHighlight`, `TomlHighlight`, `XmlHighlight`, `YamlHighlight`, `SyntaxHighlight`, `TerminalColor`, `JsonPrettifier`, `JsonValidator`, `Base64` | Traversal, RFC 6901 lookup/replacement, compiled selectors, tree/table/CSV/gron/record rendering, request examples, data codecs and syntax highlighting, colour policy, Base64 |
 | [`tui`](tui) | `Tui` | Pure keys/mouse input, line editing, styled screens, gradients and tables |
 | [`protocols/ftp`](protocols/ftp) | `Ftp` | FTP replies, commands and data connection addresses |
 | [`protocols/http`](protocols/http) | `Http` | Pure form encoding, Link fields and retry policy |
